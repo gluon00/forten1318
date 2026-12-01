@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f2a1d">
+  <title>Thanks Night · 사진 업로드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pine: #0f2a1d;
+      --pine-2: #163d2a;
+      --red: #c8102e;
+      --red-dark: #9b0c23;
+      --gold: #e8c26a;
+      --snow: #fffaf2;
+      --text: #3a2a22;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0; padding: 28px 16px 48px;
+      font-family: "Gowun Dodum", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      color: var(--snow);
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(232,194,106,.25), transparent 55%),
+        radial-gradient(ellipse at 10% 110%, rgba(200,16,46,.25), transparent 50%),
+        linear-gradient(180deg, var(--pine) 0%, #0a1f15 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
+
+    /* 헤더 */
+    header { text-align: center; margin-bottom: 22px; }
+    .lights { display: flex; justify-content: center; gap: 14px; margin-bottom: 10px; }
+    .lights i {
+      width: 10px; height: 14px; border-radius: 50% 50% 45% 45%;
+      display: block; animation: twinkle 1.6s ease-in-out infinite;
+    }
+    .lights i:nth-child(4n+1) { background: #ff4d5e; color: #ff4d5e; }
+    .lights i:nth-child(4n+2) { background: var(--gold); color: var(--gold); animation-delay: .4s; }
+    .lights i:nth-child(4n+3) { background: #5fd38d; color: #5fd38d; animation-delay: .8s; }
+    .lights i:nth-child(4n)   { background: #6cb8ff; color: #6cb8ff; animation-delay: 1.2s; }
+    @keyframes twinkle {
+      0%, 100% { opacity: 1; box-shadow: 0 0 10px currentColor; }
+      50% { opacity: .35; box-shadow: none; }
+    }
+    h1 {
+      margin: 0;
+      font-family: "Mountains of Christmas", serif;
+      font-size: 46px; line-height: 1.1; letter-spacing: 1px;
+      color: var(--gold);
+      text-shadow: 0 2px 0 #7a5a14, 0 0 24px rgba(232,194,106,.35);
+    }
+    .sub { margin: 8px 0 0; font-size: 16px; color: rgba(255,250,242,.85); }
+
+    /* 카드 */
+    .card {
+      position: relative;
+      background: var(--snow); color: var(--text);
+      border-radius: 22px; padding: 22px 18px 20px;
+      box-shadow: 0 18px 40px rgba(0,0,0,.35);
+      border: 3px solid var(--gold);
+    }
+    .card::before {   /* 리본 */
+      content: "🎀"; position: absolute; top: -22px; left: 50%;
+      transform: translateX(-50%); font-size: 36px;
+      filter: drop-shadow(0 3px 3px rgba(0,0,0,.25));
+    }
+    .card::after {    /* 캔디케인 테두리 */
+      content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 6px;
+      border-radius: 0 0 6px 6px;
+      background: repeating-linear-gradient(45deg, var(--red) 0 10px, #fff 10px 20px);
+    }
+
+    .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 20px; }
+    .slot {
+      position: relative; aspect-ratio: 3 / 4; border-radius: 16px;
+      background: #fff;
+      border: 2px dashed #d9b9a4;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 6px; overflow: hidden; cursor: pointer;
+      color: #8a6f5f; font-size: 15px;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .slot:active { transform: scale(.98); }
+    .slot.filled { border: 3px solid var(--red); }
+    .slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .slot .icon { font-size: 34px; line-height: 1; }
+    .slot input { display: none; }
+    .badge {
+      position: absolute; top: 8px; left: 8px; z-index: 1;
+      background: var(--red); color: #fff; font-size: 13px; font-weight: 700;
+      padding: 3px 9px; border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,.2);
+    }
+
+    label.name { display: block; font-weight: 700; margin-bottom: 8px; color: var(--pine-2); }
+    input[type=text] {
+      width: 100%; font-size: 18px; padding: 14px; border-radius: 14px;
+      border: 2px solid #e6d6c8; background: #fff; color: var(--text);
+      margin-bottom: 18px; font-family: inherit;
+    }
+    input[type=text]:focus { outline: none; border-color: var(--pine-2); }
+
+    button {
+      width: 100%; font-size: 19px; font-weight: 700; padding: 16px;
+      border: 0; border-radius: 14px; color: #fff; font-family: inherit;
+      background: linear-gradient(180deg, var(--red) 0%, var(--red-dark) 100%);
+      box-shadow: 0 4px 0 #6d0818, 0 8px 16px rgba(200,16,46,.3);
+      cursor: pointer;
+    }
+    button:active { transform: translateY(2px); box-shadow: 0 2px 0 #6d0818; }
+    button:disabled {
+      background: #b98b93; box-shadow: none; transform: none; cursor: default;
+    }
+
+    #status { margin-top: 16px; font-size: 15px; line-height: 1.6; white-space: pre-line; text-align: center; }
+    #status:empty { display: none; }
+    .ok  { color: var(--pine-2); font-weight: 700; }
+    .err { color: var(--red); }
+
+    footer { text-align: center; margin-top: 22px; font-size: 14px; color: rgba(255,250,242,.6); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lights i { animation: none; }
+      #snow { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow"></canvas>
+
+  <div class="wrap">
+    <header>
+      <div class="lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1>Thanks Night</h1>
+      <p class="sub">🎄 사진 두 장과 이름을 남겨 주세요</p>
+    </header>
+
+    <div class="card">
+      <div class="photos">
+        <label class="slot" id="slot1">
+          <span class="badge">1</span>
+          <span class="icon">🎁</span><span>사진 1</span>
+          <input type="file" accept="image/*" id="file1">
+        </label>
+        <label class="slot" id="slot2">
+          <span class="badge">2</span>
+          <span class="icon">🎁</span><span>사진 2</span>
+          <input type="file" accept="image/*" id="file2">
+        </label>
+      </div>
+
+      <label class="name" for="name">이름</label>
+      <input type="text" id="name" placeholder="이름을 입력하세요" autocomplete="off">
+
+      <button id="submit">🎅 업로드</button>
+      <div id="status"></div>
+    </div>
+
+    <footer>Merry Christmas ✨</footer>
+  </div>
+
+<script>
+  // ▼ Apps Script 배포 후 받은 웹 앱 URL(…/exec)을 붙여넣으세요.
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxAcC34cWLgzzlk_Bu9kjxBS9hiWd_XfJNwckgLwaCeQneUvAcbuIb0dP8zxFOua6rTAA/exec';
+
+  const $ = id => document.getElementById(id);
+
+  function setupSlot(n) {
+    const input = $('file' + n), slot = $('slot' + n);
+    input.addEventListener('change', () => {
+      const old = slot.querySelector('img');
+      if (old) { URL.revokeObjectURL(old.src); old.remove(); }
+      slot.classList.remove('filled');
+      const f = input.files[0];
+      if (!f) return;
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      slot.appendChild(img);
+      slot.classList.add('filled');
+    });
+  }
+  setupSlot(1); setupSlot(2);
+
+  // 압축 없이 원본 그대로 base64로 읽기
+  function readAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1]);
+      r.onerror = () => reject(new Error('사진을 읽지 못했습니다.'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function send(payload) {
+    // text/plain 으로 보내야 Apps Script가 CORS 문제 없이 받습니다.
+    const res = await fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || '알 수 없는 오류');
+    return out;
+  }
+
+  function status(msg, cls) {
+    const s = $('status');
+    s.textContent = msg;
+    s.className = cls || '';
+  }
+
+  $('submit').addEventListener('click', async () => {
+    const name = $('name').value.trim();
+    const files = [$('file1').files[0], $('file2').files[0]];
+    if (!files[0] || !files[1]) return status('사진 두 장을 모두 선택해 주세요.', 'err');
+    if (!name) return status('이름을 입력해 주세요.', 'err');
+
+    const btn = $('submit');
+    btn.disabled = true;
+    try {
+      let baseName = '';
+      const saved = [];
+      for (let i = 0; i < 2; i++) {
+        const f = files[i];
+        status(`🛷 사진 ${i + 1}/2 배달 중… (${(f.size / 1024 / 1024).toFixed(1)}MB)`);
+        const out = await send({
+          index: i + 1,
+          name: name,
+          baseName: baseName,
+          fileName: f.name,
+          mimeType: f.type,
+          base64: await readAsBase64(f)
+        });
+        baseName = out.baseName;
+        saved.push(out.fileName);
+      }
+      status('🎄 저장 완료! 고마워요\n' + saved.join('\n'), 'ok');
+      resetForm();
+    } catch (e) {
+      status('❌ 업로드 실패: ' + (e && e.message ? e.message : e), 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function resetForm() {
+    [1, 2].forEach(n => {
+      $('file' + n).value = '';
+      const slot = $('slot' + n), img = slot.querySelector('img');
+      if (img) { URL.revokeObjectURL(img.src); img.remove(); }
+      slot.classList.remove('filled');
+    });
+    $('name').value = '';
+  }
+
+  // ❄ 눈 내리는 배경
+  (function snow() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = $('snow'), ctx = c.getContext('2d');
+    let w, h, flakes = [];
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      w = window.innerWidth; h = window.innerHeight;
+      c.width = w * dpr; c.height = h * dpr;
+      c.style.width = w + 'px'; c.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function make(top) {
+      return {
+        x: Math.random() * w,
+        y: top ? -10 : Math.random() * h,
+        r: Math.random() * 2.6 + 1,
+        s: Math.random() * 0.8 + 0.4,
+        d: Math.random() * Math.PI * 2,
+        o: Math.random() * 0.5 + 0.5
+      };
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    const count = Math.min(90, Math.round(w / 5));
+    for (let i = 0; i < count; i++) flakes.push(make(false));
+    (function tick() {
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.d += 0.01;
+        f.y += f.s;
+        f.x += Math.sin(f.d) * 0.4;
+        if (f.y > h + 10) Object.assign(f, make(true));
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${f.o})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    })();
+  })();
+</script>
+</body>
+</html>
