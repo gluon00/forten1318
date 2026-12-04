@@ -37,6 +37,14 @@
   .person .meta { font-size:.85rem; color:var(--sub); margin:0 0 8px; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
   .full { grid-column:1 / -1; }
+  .person header button.name small { display:block; font-weight:400; font-size:.8rem; color:var(--sub); margin-top:2px; }
+  .person header button.name small.none { color:#b3261e; }
+  .services { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:6px; margin-bottom:12px; }
+  label.chk { display:flex; align-items:center; gap:8px; margin:0; padding:9px 10px; border:1px solid var(--line); border-radius:8px; color:var(--text); font-size:.92rem; cursor:pointer; }
+  label.chk:has(input:checked) { border-color:var(--main); background:#e8f2ef; }
+  input[type="checkbox"] { display:inline-block; width:18px; height:18px; margin:0; padding:0; flex:none; accent-color:var(--main); }
+  h2 small { font-weight:400; color:var(--sub); font-size:.8rem; }
+  #save { width:100%; padding:14px; font-weight:600; }
   #status { min-height:1.4em; color:var(--main); font-weight:600; }
   #status.error { color:#b3261e; }
   [hidden] { display:none !important; }
@@ -79,8 +87,14 @@
     <div class="card">
       <h2 id="listTitle"></h2>
       <div id="people"></div>
-      <button type="button" id="save" style="width:100%"></button>
     </div>
+
+    <div class="card">
+      <h2>휴식제공 <small>(대상자 선택 없이 수량만 입력)</small></h2>
+      <div id="rest" class="grid"></div>
+    </div>
+
+    <button type="button" id="save"></button>
   </div>
 </main>
 
@@ -97,6 +111,8 @@ let password = '';
 let requestIds = {};
 let searchSeq = 0;
 let saving = false;
+const rest = { '거점': {}, '패트롤': {} };       // 휴식제공 수량 (거점/패트롤 따로)
+let services = [], restItems = [];               // 로그인할 때 서버에서 받아 옴
 const opened = new WeakSet();   // 세부정보를 펼친 대상자
 let currentDate = '';   // 대상자 목록을 만든 기준 날짜
 
@@ -131,6 +147,8 @@ async function login(value) {
   say('확인 중…');
   try {
     const data = await api({ action: 'login' });
+    services = data.services || [];
+    restItems = data.restItems || [];
     let author = '';
     try {
       sessionStorage.setItem('password', value);
@@ -156,6 +174,7 @@ function showLogin() {
 
 function reset() {
   selected['거점'] = []; selected['패트롤'] = [];
+  rest['거점'] = {}; rest['패트롤'] = {};
   requestIds = {};
 }
 
@@ -186,7 +205,7 @@ function showResults(list) {
     b.onclick = () => {
       const key = x => [x.source, x.answeredAt, x.name].join('|');
       if (selected[group].some(x => key(x) === key(p))) { say('이미 선택한 대상자입니다.', true); return; }
-      selected[group].push({ ...p });
+      selected[group].push({ ...p, services: [] });
       delete requestIds[group];
       clearSearch();
       say('');
@@ -200,10 +219,11 @@ function render() {
   const list = selected[group];
   $('searchTitle').textContent = group + ' 대상자 검색' + (group === '패트롤' ? ' (패트롤 + 패트롤(교육))' : '') +
     ($('date').value ? ' · ' + $('date').value : '');
-  $('listTitle').textContent = group + ' 대상자 정보 입력 (' + list.length + '명)';
+  $('listTitle').textContent = group + ' 대상자 · 서비스 지원내역 (' + list.length + '명)';
   $('save').textContent = group + ' 활동일지 저장';
-  $('save').disabled = saving || !list.length;
   $('date').disabled = saving;
+  renderRest();
+  updateSave();
   $('people').replaceChildren();
   if (!list.length) $('people').append(el('p', '이름을 검색해 대상자를 선택하세요.'));
 
@@ -211,8 +231,16 @@ function render() {
     const box = el('div', '', 'person');
     const head = el('header');
     const isOpen = opened.has(p);
-    const title = () => (opened.has(p) ? '▾ ' : '▸ ') + (String(p.name || '').trim() || '(이름 없음)');
-    const toggle = el('button', title(), 'name');
+    const title = () => (isOpen ? '▾ ' : '▸ ') + (String(p.name || '').trim() || '(이름 없음)');
+    const summary = el('small');
+    const showSummary = () => {
+      summary.textContent = p.services.length ? p.services.join(', ') : '서비스 미선택';
+      summary.className = p.services.length ? '' : 'none';
+    };
+    showSummary();
+    const nameText = el('span', title());
+    const toggle = el('button', '', 'name');
+    toggle.append(nameText, summary);
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', isOpen);
     toggle.onclick = () => { isOpen ? opened.delete(p) : opened.add(p); render(); };
@@ -225,7 +253,25 @@ function render() {
     if (!isOpen) { $('people').append(box); return; }   // 접힌 상태: 이름만 표시
 
     const detail = el('div', '', 'detail');
-    detail.append(el('p', p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : ''), 'meta'));
+    // 서비스 지원내역 (여러 개 선택)
+    detail.append(el('p', '서비스 지원내역 (여러 개 선택 가능)', 'meta'));
+    const svc = el('div', '', 'services');
+    services.forEach(name => {
+      const box2 = el('label', '', 'chk');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = p.services.includes(name);
+      cb.disabled = saving;
+      cb.onchange = () => {
+        p.services = services.filter(x => x === name ? cb.checked : p.services.includes(x));
+        delete requestIds[group];
+        showSummary();
+      };
+      box2.append(cb, document.createTextNode(name));
+      svc.append(box2);
+    });
+    detail.append(svc);
+    detail.append(el('p', '설문 정보 · ' + p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : ''), 'meta'));
     const grid = el('div', '', 'grid');
     FIELDS.forEach(([key, caption]) => {
       const label = el('label', caption, ['runaway','school'].includes(key) ? 'full' : '');
@@ -236,7 +282,7 @@ function render() {
       input.oninput = () => {
         p[key] = input.value;
         delete requestIds[group];
-        if (key === 'name') toggle.textContent = title();
+        if (key === 'name') nameText.textContent = title();
       };
       label.append(input);
       grid.append(label);
@@ -244,6 +290,31 @@ function render() {
     detail.append(grid);
     box.append(detail);
     $('people').append(box);
+  });
+}
+
+function hasRest(g) {
+  return restItems.some(k => Number(rest[g][k]) > 0);
+}
+
+function updateSave() {
+  $('save').disabled = saving || (!selected[group].length && !hasRest(group));
+}
+
+function renderRest() {
+  $('rest').replaceChildren();
+  restItems.forEach(k => {
+    const label = el('label', k + ' 수량');
+    const input = el('input');
+    input.type = 'number';
+    input.min = 0; input.max = 9999; input.step = 1;
+    input.inputMode = 'numeric';
+    input.placeholder = '0';
+    input.value = rest[group][k] || '';
+    input.disabled = saving;
+    input.oninput = () => { rest[group][k] = input.value; delete requestIds[group]; updateSave(); };
+    label.append(input);
+    $('rest').append(label);
   });
 }
 
@@ -271,7 +342,8 @@ $('date').onchange = () => {
     return;
   }
   currentDate = value;
-  reset();
+  selected['거점'] = []; selected['패트롤'] = [];
+  requestIds = {};
   clearSearch();
   say('');
   render();
@@ -311,10 +383,18 @@ $('save').onclick = async () => {
   render();
   say('저장 중…');
   try {
-    const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value, people: selected[g], requestId: requestId + $('date').value });
+    const people = selected[g].map(p => ({ source: p.source, answeredAt: p.answeredAt, name: p.name,
+      gender: p.gender, age: p.age, runaway: p.runaway, school: p.school, services: p.services }));
+    const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value,
+      people, rest: rest[g], requestId: requestId + $('date').value });
     selected[g] = [];
+    rest[g] = {};
     delete requestIds[g];
-    say(g + ' 활동일지 ' + data.saved + '명 저장 완료');
+    const parts = [];
+    if (data.saved.people) parts.push('대상자 ' + data.saved.people + '명');
+    if (data.saved.rest) parts.push('휴식제공(' + restItems.filter(k => data.saved.rest[k] > 0)
+      .map(k => k + ' ' + data.saved.rest[k]).join(', ') + ')');
+    say(g + ' ' + parts.join(', ') + ' 저장 완료');
   } catch (err) {
     fail(err);
   } finally {
