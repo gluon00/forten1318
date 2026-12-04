@@ -360,16 +360,12 @@ function chartCard(id, title, desc) {
 function renderPeopleCharts(P) {
   destroyCharts();
   const hours = hourRange(P.total.hourly);
-  const placeKeys = topKeys(P.total.place, 8);
-  const satKeys = orderKeys(P.total.satisfaction, ['매우만족', '만족', '보통', '불만족', '매우불만족', '미응답']);
   const specs = [
     { id: 'cGender', title: '성별', desc: '구분별 인원 (명)', field: 'gender', cats: orderKeys(P.total.gender, ['남', '여', '기타', '미응답']) },
     { id: 'cAge', title: '연령대 (만 나이)', desc: '구분별 인원 (명)', field: 'ageBand', cats: orderKeys(P.total.ageBand, ['12세 이하', '13~15세', '16~18세', '19~24세', '25세 이상', '미응답']) },
     { id: 'cHour', title: '시간대별 이용', desc: '응답 시각 기준 (명)', field: 'hourly', cats: hours.map((h) => h + '시'), hourIdx: hours },
     { id: 'cRun', title: '가출 경험 · 학교 재학 여부', desc: '구분별 인원 (명)', field: 'runSchool',
       cats: ['가출 있음', '가출 없음', '학교 밖', '재학'] },
-    { id: 'cPlace', title: '활동 장소', desc: '장소별 인원 상위 8곳 (명)', field: 'place', cats: placeKeys, horizontal: true },
-    { id: 'cSat', title: '거리활동 만족도', desc: '응답자 수 (명)', field: 'satisfaction', cats: satKeys },
   ];
   document.getElementById('peopleCharts').innerHTML = specs.map((s) => chartCard(s.id, s.title, s.desc)).join('');
   specs.forEach((s) => drawStacked(s, P));
