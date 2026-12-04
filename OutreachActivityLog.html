@@ -25,10 +25,16 @@
   .row { display:flex; gap:8px; align-items:flex-end; }
   .row > label { flex:1; margin:0; }
   .result { display:block; width:100%; text-align:left; margin-top:8px; background:#fff; color:var(--text); border-color:var(--line); }
+  .result { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .result small { display:block; color:var(--sub); }
+  .result .add { flex:none; color:var(--main); font-weight:600; font-size:.9rem; }
   .person { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
-  .person header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; font-size:.85rem; color:var(--sub); }
+  .person { padding:8px 12px; }
+  .person header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .person header button { padding:4px 10px; }
+  .person header button.name { flex:1; text-align:left; background:#fff; color:var(--text); border:none; padding:8px 0; font-weight:600; font-size:1rem; }
+  .person .detail { margin-top:8px; padding-top:10px; border-top:1px solid var(--line); }
+  .person .meta { font-size:.85rem; color:var(--sub); margin:0 0 8px; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
   .full { grid-column:1 / -1; }
   #status { min-height:1.4em; color:var(--main); font-weight:600; }
@@ -91,6 +97,7 @@ let password = '';
 let requestIds = {};
 let searchSeq = 0;
 let saving = false;
+const opened = new WeakSet();   // 세부정보를 펼친 대상자
 let currentDate = '';   // 대상자 목록을 만든 기준 날짜
 
 function say(message, isError) {
@@ -172,8 +179,10 @@ function showResults(list) {
   list.forEach(p => {
     const b = el('button', '', 'result');
     b.type = 'button';
-    b.append(el('strong', p.name),
+    const info = el('span');
+    info.append(el('strong', p.name),
       el('small', [p.gender, p.age && '만 ' + String(p.age).replace(/[만세\s]/g, '') + '세', p.source, p.answeredAt].filter(Boolean).join(' · ')));
+    b.append(info, el('span', '+ 추가', 'add'));
     b.onclick = () => {
       const key = x => [x.source, x.answeredAt, x.name].join('|');
       if (selected[group].some(x => key(x) === key(p))) { say('이미 선택한 대상자입니다.', true); return; }
@@ -201,23 +210,39 @@ function render() {
   list.forEach((p, i) => {
     const box = el('div', '', 'person');
     const head = el('header');
+    const isOpen = opened.has(p);
+    const title = () => (opened.has(p) ? '▾ ' : '▸ ') + (String(p.name || '').trim() || '(이름 없음)');
+    const toggle = el('button', title(), 'name');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', isOpen);
+    toggle.onclick = () => { isOpen ? opened.delete(p) : opened.add(p); render(); };
     const remove = el('button', '삭제', 'ghost');
     remove.type = 'button';
     remove.disabled = saving;
     remove.onclick = () => { list.splice(i, 1); delete requestIds[group]; render(); };
-    head.append(el('span', p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : '')), remove);
+    head.append(toggle, remove);
+    box.append(head);
+    if (!isOpen) { $('people').append(box); return; }   // 접힌 상태: 이름만 표시
+
+    const detail = el('div', '', 'detail');
+    detail.append(el('p', p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : ''), 'meta'));
     const grid = el('div', '', 'grid');
-    FIELDS.forEach(([key, title]) => {
-      const label = el('label', title, ['runaway','school'].includes(key) ? 'full' : '');
+    FIELDS.forEach(([key, caption]) => {
+      const label = el('label', caption, ['runaway','school'].includes(key) ? 'full' : '');
       const input = el('input');
       input.value = p[key] || '';
       input.maxLength = 1000;
       input.disabled = saving;
-      input.oninput = () => { p[key] = input.value; delete requestIds[group]; };
+      input.oninput = () => {
+        p[key] = input.value;
+        delete requestIds[group];
+        if (key === 'name') toggle.textContent = title();
+      };
       label.append(input);
       grid.append(label);
     });
-    box.append(head, grid);
+    detail.append(grid);
+    box.append(detail);
     $('people').append(box);
   });
 }
