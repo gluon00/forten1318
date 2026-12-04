@@ -45,7 +45,15 @@
   header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
   h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
   .sub { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
-  .actions { display: flex; gap: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .datebar { display: flex; gap: 4px; align-items: stretch; }
+  .datebar button.icon { padding: 8px 10px; font-size: 16px; line-height: 1; }
+  input[type="date"] {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text-primary);
+    border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 6px 10px; min-width: 0;
+  }
+  .sub .past { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    background: var(--warn-bg); color: var(--warn-text); }
   button {
     font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
@@ -103,6 +111,8 @@
   .svc-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
   .svc-head .count { font-size: 28px; font-weight: 700; }
   .svc-head .count small { font-size: 14px; color: var(--text-secondary); font-weight: 600; margin-left: 2px; }
+  .svc-head .count .cap { font-size: 12px; color: var(--text-secondary); font-weight: 500; margin-right: 6px; }
+  .svc-head h3 .src { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
   .svc-block { margin-top: 14px; }
   .svc-block h4 { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
   .hbar { display: grid; grid-template-columns: minmax(70px, 38%) 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
@@ -130,7 +140,9 @@
     h1 { font-size: 24px; }
     header { align-items: flex-start; }
     .actions { width: 100%; }
-    .actions button { flex: 1; padding: 10px 12px; }
+    .actions > button { flex: 1; padding: 10px 12px; }
+    .datebar { flex: 1 1 100%; }
+    .datebar input[type="date"] { flex: 1; }
     .card { padding: 16px; border-radius: 12px; }
     .kpis { gap: 8px; }
     .kpi .value { font-size: 28px; }
@@ -147,10 +159,9 @@
       box-shadow: 1px 0 0 var(--border);
     }
     table.sticky-first tr.subtotal td:first-child { background: var(--surface-2); }
-    /* 서비스 요약 표: 상세는 아래 카드에 있으므로 건수만 */
-    table.svc-table th:nth-child(n+4), table.svc-table td:nth-child(n+4) { display: none; }
   }
   @media print { .actions, details { display: none; } body { background: #fff; } }
+  [data-capturing] .actions { display: none; }
 </style>
 </head>
 <body>
@@ -161,6 +172,12 @@
       <div class="sub" id="subtitle">불러오는 중…</div>
     </div>
     <div class="actions">
+      <div class="datebar">
+        <button id="btnPrev" type="button" class="icon" aria-label="이전 날">‹</button>
+        <input id="datePick" type="date" aria-label="날짜 선택">
+        <button id="btnNext" type="button" class="icon" aria-label="다음 날">›</button>
+        <button id="btnToday" type="button">오늘</button>
+      </div>
       <button id="btnRefresh" type="button">새로고침</button>
       <button id="btnImage" type="button">이미지로 저장</button>
     </div>
@@ -181,8 +198,7 @@
   <div class="grid2" id="peopleCharts"></div>
 
   <!-- 서비스 -->
-  <div class="section-title">서비스 제공 현황 <small>활동일지 K~Z열 서비스 항목 · 휴식제공 기록 기준, 대상자 정보 제외</small></div>
-  <div class="card table-scroll" style="margin-bottom:12px"><table id="serviceTable" class="svc-table"></table></div>
+  <div class="section-title">서비스 제공 현황 <small>서비스 항목별 제공 건수 · 거점·패트롤 활동일지 K~Z열, 휴식제공(보드게임·휴대폰 충전)</small></div>
   <div class="grid3" id="serviceCards"></div>
 
   <footer>
@@ -219,11 +235,45 @@ let lastData = null;
 function todayKST() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 }
+/* ───────────── 날짜 선택 ───────────── */
+const isDateStr = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(new Date(s + 'T12:00:00+09:00'));
+let selDate = isDateStr(qs.get('date')) ? qs.get('date') : todayKST();
+let reqSeq = 0;
+function shiftDate(d, n) {
+  const t = new Date(d + 'T12:00:00+09:00');
+  t.setUTCDate(t.getUTCDate() + n);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(t);
+}
+function syncDateUI() {
+  const today = todayKST();
+  const pick = document.getElementById('datePick');
+  pick.value = selDate; pick.max = today;
+  document.getElementById('btnNext').disabled = selDate >= today;
+  document.getElementById('btnToday').disabled = selDate === today;
+}
+function setDate(d) {
+  if (!isDateStr(d)) return;
+  const today = todayKST();
+  selDate = d > today ? today : d;
+  // 주소창에 날짜 반영 (오늘이면 제거) → 새로고침·링크 공유 시 같은 날짜 유지
+  const u = new URL(location.href);
+  if (selDate === today) u.searchParams.delete('date'); else u.searchParams.set('date', selDate);
+  history.replaceState(null, '', u);
+  syncDateUI();
+  load(false);
+}
+document.getElementById('datePick').addEventListener('change', (e) => setDate(e.target.value));
+document.getElementById('btnPrev').addEventListener('click', () => setDate(shiftDate(selDate, -1)));
+document.getElementById('btnNext').addEventListener('click', () => setDate(shiftDate(selDate, 1)));
+document.getElementById('btnToday').addEventListener('click', () => setDate(todayKST()));
+
 async function load(nocache) {
   const btn = document.getElementById('btnRefresh');
   btn.disabled = true;
+  const seq = ++reqSeq;
   try {
-    const date = qs.get('date') || todayKST();
+    const date = selDate;
+    document.getElementById('subtitle').textContent = '불러오는 중…';
     let data;
     if (isDemo) {
       data = demoData(date);
@@ -238,12 +288,14 @@ async function load(nocache) {
       if (data.errors && data.errors.length) showBanner('warn', '일부 데이터를 읽지 못했습니다: ' + data.errors.join(' / '));
       else showBanner(null);
     }
+    if (seq !== reqSeq) return; // 그 사이 다른 날짜를 고른 경우 이전 응답은 버림
     lastData = data;
     render(data);
   } catch (e) {
+    if (seq !== reqSeq) return;
     showBanner('err', '데이터를 불러오지 못했습니다. (' + e.message + ') 웹 앱 배포 URL과 "모든 사용자" 액세스 설정을 확인하세요.');
   } finally {
-    btn.disabled = false;
+    if (seq === reqSeq) btn.disabled = false;
   }
 }
 async function fetchJSON(url) {
@@ -279,7 +331,9 @@ function render(d) {
   const dow = '일월화수목금토'[new Date(d.date + 'T12:00:00+09:00').getUTCDay()];
   const [y, m, day] = d.date.split('-').map(Number);
   const gen = d.generatedAt ? new Date(d.generatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' }) : '-';
-  document.getElementById('subtitle').textContent = `${y}년 ${m}월 ${day}일 (${dow}) 당일 기준 · ${gen} 갱신`;
+  const isToday = d.date === todayKST();
+  document.getElementById('subtitle').innerHTML = `${y}년 ${m}월 ${day}일 (${dow}) ${isToday ? '당일' : '선택일'} 기준 · ${gen} 갱신`
+    + (isToday ? '' : '<span class="past">지난 날짜</span>');
   document.title = `아웃리치 활동현황 ${d.date}`;
 
   const svc = Object.fromEntries((d.services || []).map((s) => [s.key, s]));
@@ -290,7 +344,9 @@ function render(d) {
 }
 
 function renderKPIs(P, svc) {
-  const rest = svc.rest ? svc.rest.records : 0;
+  const rest = svc.rest ? svcTotal(svc.rest) : 0;
+  const restNote = svc.rest && (svc.rest.metrics || []).length
+    ? svc.rest.metrics.map((m) => `${esc(m.name)} ${fmt(m.value)}`).join(' · ') : '보드게임 · 휴대폰 충전';
   document.getElementById('kpis').innerHTML = `
     <div class="card kpi hero">
       <div class="label">전체 이용인원</div>
@@ -315,7 +371,7 @@ function renderKPIs(P, svc) {
     <div class="card kpi">
       <div class="label"><i class="dot" style="background:var(--s-rest)"></i>휴식제공</div>
       <div class="value">${fmt(rest)}<span class="unit">건</span></div>
-      <div class="note">휴식제공 시트 기록</div>
+      <div class="note">${restNote}</div>
     </div>`;
 }
 const pct = (a, b) => (b ? Math.round((a || 0) / b * 1000) / 10 : 0) + '%';
@@ -329,7 +385,7 @@ function renderPeopleTable(P) {
     { k: 'patrolTotal', cls: 'subtotal' },
     { k: 'total', cls: 'total' },
   ];
-  const ages = ['12세 이하', '13~15세', '16~18세', '19~24세', '25세 이상'];
+  const ages = ['12세 이하', '13~15세', '16~18세', '19~24세'];
   let h = `<thead><tr><th>구분</th><th>이용인원</th><th>남</th><th>여</th><th>성별 기타·미응답</th>`
     + ages.map((a) => `<th>${a}</th>`).join('')
     + `<th>가출 경험 있음</th><th>학교 밖</th></tr></thead><tbody>`;
@@ -362,7 +418,7 @@ function renderPeopleCharts(P) {
   const hours = hourRange(P.total.hourly);
   const specs = [
     { id: 'cGender', title: '성별', desc: '구분별 인원 (명)', field: 'gender', cats: orderKeys(P.total.gender, ['남', '여', '기타', '미응답']) },
-    { id: 'cAge', title: '연령대 (만 나이)', desc: '구분별 인원 (명)', field: 'ageBand', cats: orderKeys(P.total.ageBand, ['12세 이하', '13~15세', '16~18세', '19~24세', '25세 이상', '미응답']) },
+    { id: 'cAge', title: '연령대 (만 나이)', desc: '구분별 인원 (명)', field: 'ageBand', cats: orderKeys(P.total.ageBand, ['12세 이하', '13~15세', '16~18세', '19~24세', '미응답']).filter((k) => k !== '25세 이상') },
     { id: 'cHour', title: '시간대별 이용', desc: '응답 시각 기준 (명)', field: 'hourly', cats: hours.map((h) => h + '시'), hourIdx: hours },
     { id: 'cRun', title: '가출 경험 · 학교 재학 여부', desc: '구분별 인원 (명)', field: 'runSchool',
       cats: ['가출 있음', '가출 없음', '학교 밖', '재학'] },
@@ -391,7 +447,7 @@ function drawStacked(spec, P) {
     + '</tbody></table>';
 
   if (!spec.cats.length || totals.every((t) => t === 0)) {
-    canvas.parentElement.innerHTML = '<div class="empty">오늘 기록이 없습니다</div>';
+    canvas.parentElement.innerHTML = '<div class="empty">해당 날짜 기록이 없습니다</div>';
     return;
   }
   const surface = css('--surface-1'), text2 = css('--text-secondary'), grid = css('--grid'), text1 = css('--text-primary');
@@ -476,11 +532,8 @@ function orderKeys(obj, order) {
 }
 
 /* ───────────── 서비스 ───────────── */
-function svcTotal(s) {
-  const m = (s.metrics || []).filter((x) => x.type === 'count').reduce((a, x) => a + (x.value || 0), 0);
-  const c = (s.categories || []).reduce((a, cat) => a + cat.items.reduce((b, i) => b + i.v, 0), 0);
-  return m + c;
-}
+function svcItems(s) { return (s.metrics || []).filter((m) => m.type === 'count').map((m) => ({ k: m.name, v: m.value || 0 })); }
+function svcTotal(s) { return svcItems(s).reduce((a, i) => a + i.v, 0); }
 function hbarList(items, color) {
   const max = Math.max(1, ...items.map((i) => i.v));
   return items.map((i) => `<div class="hbar${i.v ? '' : ' zero'}" title="${esc(i.k)}: ${fmt(i.v)}"><span class="k">${esc(i.k)}</span>
@@ -488,48 +541,15 @@ function hbarList(items, color) {
     <span class="v">${fmt(i.v)}</span></div>`).join('');
 }
 function renderServices(services) {
-  // 요약 표
-  let t = `<thead><tr><th>구분</th><th>기록 건수</th><th>서비스 제공 합계</th><th style="text-align:left">주요 제공 서비스</th><th style="text-align:left">수치 항목 (합계)</th></tr></thead><tbody>`;
-  services.forEach((s) => {
-    const counts = [
-      ...(s.metrics || []).filter((m) => m.type === 'count').map((m) => ({ k: m.name, v: m.value })),
-      ...(s.categories || []).flatMap((c) => c.items.map((i) => ({ k: i.k, v: i.v }))),
-    ].filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-    const tops = counts.slice(0, 4).map((x) => `${esc(x.k)} ${fmt(x.v)}`).join(' · ') + (counts.length > 4 ? ` 외 ${counts.length - 4}개` : '') || '-';
-    const sums = (s.metrics || []).filter((m) => m.type === 'sum').map((m) => `${esc(m.name)} ${fmt(m.value)}`).join(' · ') || '-';
-    t += `<tr><td><span class="name"><i class="dot" style="background:var(${SERVICE_COLORS[s.key] || '--s-hub'})"></i>${esc(s.label)}</span></td>
-      <td><b>${fmt(s.records)}</b>건</td><td><b>${fmt(svcTotal(s))}</b>건</td>
-      <td style="text-align:left;white-space:normal">${tops}</td><td style="text-align:left;white-space:normal">${sums}</td></tr>`;
-  });
-  const sumRec = services.reduce((a, s) => a + (s.records || 0), 0);
-  const sumSvc = services.reduce((a, s) => a + svcTotal(s), 0);
-  t += `<tr class="total"><td>전체</td><td><b>${fmt(sumRec)}</b>건</td><td><b>${fmt(sumSvc)}</b>건</td><td></td><td></td></tr></tbody>`;
-  document.getElementById('serviceTable').innerHTML = t;
-
-  // 카드
   document.getElementById('serviceCards').innerHTML = services.map((s) => {
     const color = `var(${SERVICE_COLORS[s.key] || '--s-hub'})`;
-    const countM = (s.metrics || []).filter((m) => m.type === 'count');
-    const sumM = (s.metrics || []).filter((m) => m.type === 'sum');
-    let body = '';
-    if (!s.records) body = '<div class="empty" style="height:60px">오늘 기록이 없습니다</div>';
-    if (countM.length) {
-      const zeros = countM.filter((m) => !m.value).length;
-      body += `<div class="svc-block"><h4>서비스 항목별 제공 건수${s.serviceCols ? ` <span class="range">${esc(s.serviceCols)}열</span>` : ''}</h4>
-        ${hbarList(countM.map((m) => ({ k: m.name, v: m.value })), color)}
-        ${zeros ? `<div class="zero-note">${zeros}개 항목은 오늘 제공 0건</div>` : ''}</div>`;
-    }
-    if (sumM.length) {
-      body += `<div class="svc-block"><h4>수치 항목 (합계)</h4>${sumM.map((m) =>
-        `<div class="metric-row"><span>${esc(m.name)}</span><b>${fmt(m.value)}</b></div>`).join('')}</div>`;
-    }
-    (s.categories || []).forEach((c) => {
-      body += `<div class="svc-block"><h4>${esc(c.name)}</h4>${hbarList(c.items.slice(0, 8), color)}</div>`;
-    });
+    const items = svcItems(s);
+    const body = items.length ? hbarList(items, color) : '<div class="empty" style="height:60px">서비스 항목 열을 찾지 못했습니다</div>';
+    const range = s.serviceCols ? ` <span class="range">${esc(s.serviceCols)}열</span>` : '';
     return `<div class="card">
-      <div class="svc-head"><h3><i class="dot" style="background:${color}"></i>${esc(s.label)}</h3>
-      <div class="count">${fmt(s.records)}<small>건</small></div></div>
-      <div class="svc-total">서비스 제공 합계 <b>${fmt(svcTotal(s))}</b>건</div>${body}</div>`;
+      <div class="svc-head"><h3><i class="dot" style="background:${color}"></i>${esc(s.label)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ''}</h3>
+      <div class="count"><span class="cap">합계</span>${fmt(svcTotal(s))}<small>건</small></div></div>
+      <div class="svc-block"><h4>서비스 항목별 제공 건수${range}</h4>${body}</div></div>`;
   }).join('');
 }
 
@@ -539,12 +559,14 @@ document.getElementById('btnImage').addEventListener('click', async () => {
   btn.disabled = true;
   try {
     document.querySelectorAll('details').forEach((d) => (d.dataset.open = d.open, d.open = false));
+    document.documentElement.dataset.capturing = '1';
     const canvas = await html2canvas(document.getElementById('capture'), { backgroundColor: css('--page'), scale: 2, useCORS: true });
     const a = document.createElement('a');
     a.download = `아웃리치_활동현황_${(lastData && lastData.date) || todayKST()}.png`;
     a.href = canvas.toDataURL('image/png');
     a.click();
   } finally {
+    delete document.documentElement.dataset.capturing;
     document.querySelectorAll('details').forEach((d) => (d.open = d.dataset.open === 'true'));
     btn.disabled = false;
   }
@@ -575,25 +597,31 @@ function demoData(date) {
     ok: true, date, generatedAt: new Date().toISOString(),
     people: { hub, patrol, patrolEdu: edu, patrolTotal, total: merge([hub, patrolTotal], '전체') },
     services: [
-      { key: 'hubLog', label: '거점활동일지', records: 18, serviceCols: 'K:Z',
+      { key: 'hubLog', label: '거점', source: '거점활동일지', records: 18, serviceCols: 'K:Z',
         metrics: [['식사', 14], ['간식', 16], ['샤워', 5], ['세탁', 3], ['위생용품', 7], ['의류', 2], ['의료지원', 1], ['개별상담', 9],
-          ['집단상담', 0], ['학업·진로', 2], ['쉼터 연계', 1], ['가족 연계', 0], ['문화활동', 6], ['교통비', 0]].map(([name, value], i) =>
-          ({ name, value, type: 'count', col: String.fromCharCode(75 + i) })).concat([{ name: '이용시간(분)', type: 'sum', value: 1260, col: 'Y' }]),
-        categories: [] },
-      { key: 'patrolLog', label: '패트롤 활동일지', records: 32, serviceCols: 'K:Z',
-        metrics: [['물품 · 홍보물', 32], ['물품 · 간식', 25], ['물품 · 핫팩', 18], ['물품 · 보조배터리', 9], ['상담 · 현장상담', 14],
-          ['상담 · 심층상담', 3], ['연계 · 쉼터', 2], ['연계 · 상담센터', 1], ['연계 · 의료', 0]].map(([name, value], i) =>
-          ({ name, value, type: 'count', col: String.fromCharCode(75 + i) })),
-        categories: [] },
-      { key: 'rest', label: '휴식제공', records: 6, serviceCols: null, metrics: [{ name: '이용 시간(분)', type: 'sum', value: 340 }],
-        categories: [{ name: '휴식 유형', items: [{ k: '쉼터 휴식', v: 4 }, { k: '샤워', v: 2 }] }] },
+          ['집단상담', 0], ['교육(성교육)', 3], ['쉼터 연계', 1], ['가족 연계', 0], ['문화활동', 6], ['교통비', 0]].map(([name, value]) =>
+          ({ name, value, type: 'count' })), categories: [] },
+      { key: 'patrolLog', label: '패트롤', source: '패트롤 활동일지', records: 32, serviceCols: 'K:Z',
+        metrics: [['홍보물', 32], ['간식', 25], ['핫팩', 18], ['보조배터리', 9], ['현장상담', 14],
+          ['심층상담', 3], ['쉼터 연계', 2], ['상담센터 연계', 1], ['의료 연계', 0]].map(([name, value]) =>
+          ({ name, value, type: 'count' })), categories: [] },
+      { key: 'rest', label: '휴식제공', source: '휴식제공', records: 6, serviceCols: null,
+        metrics: [{ name: '보드게임', type: 'count', value: 4 }, { name: '휴대폰 충전', type: 'count', value: 0 }], categories: [] },
     ],
     errors: [],
   };
 }
 
+let shownToday = todayKST();
+syncDateUI();
 load(false);
-setInterval(() => load(false), REFRESH_MS);
+setInterval(() => {
+  const today = todayKST();
+  if (selDate === shownToday && today !== shownToday) { shownToday = today; setDate(today); return; } // 자정 경과
+  shownToday = today;
+  syncDateUI();
+  if (selDate === today) load(false); // 지난 날짜는 자동 갱신하지 않음
+}, REFRESH_MS);
 </script>
 </body>
 </html>
