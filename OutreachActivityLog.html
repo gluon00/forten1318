@@ -7,15 +7,18 @@
 <meta name="referrer" content="no-referrer">
 <title>아웃리치 활동일지</title>
 <style>
-  :root { --main:#1f6f5f; --line:#d9e0de; --bg:#f4f7f6; --text:#1d2725; --sub:#66736f; }
+  :root { --main:#1f6f5f; --line:#d9e0de; --bg:#f4f7f6; --text:#1d2725; --sub:#66736f; --pick:#e8f2ef; --err:#b3261e; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
   main { max-width:640px; margin:0 auto; padding:16px 14px 48px; }
   h1 { font-size:1.4rem; margin:8px 0 16px; }
   h2 { font-size:1.02rem; margin:0 0 10px; }
+  h2 small { font-weight:400; color:var(--sub); font-size:.8rem; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
   label { display:block; font-size:.85rem; color:var(--sub); margin-bottom:8px; }
   input, textarea, select { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; font-size:16px; color:var(--text); border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input:disabled { background:#f1f3f2; color:#9aa5a2; }
+  input[type="checkbox"] { display:inline-block; width:18px; height:18px; margin:0; padding:0; flex:none; accent-color:var(--main); }
   button { font:inherit; padding:10px 14px; border-radius:8px; border:1px solid var(--main); background:var(--main); color:#fff; cursor:pointer; }
   button:disabled { opacity:.5; cursor:default; }
   button.ghost { background:#fff; color:var(--main); }
@@ -24,29 +27,37 @@
   .tabs button[aria-selected="true"] { background:var(--main); color:#fff; }
   .row { display:flex; gap:8px; align-items:flex-end; }
   .row > label { flex:1; margin:0; }
-  .result { display:block; width:100%; text-align:left; margin-top:8px; background:#fff; color:var(--text); border-color:var(--line); }
-  .result { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .result { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; text-align:left; margin-top:8px; background:#fff; color:var(--text); border-color:var(--line); }
   .result small { display:block; color:var(--sub); }
   .result .add { flex:none; color:var(--main); font-weight:600; font-size:.9rem; }
-  .person { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
-  .person { padding:8px 12px; }
-  .person header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .person header button { padding:4px 10px; }
-  .person header button.name { flex:1; text-align:left; background:#fff; color:var(--text); border:none; padding:8px 0; font-weight:600; font-size:1rem; }
-  .person .detail { margin-top:8px; padding-top:10px; border-top:1px solid var(--line); }
-  .person .meta { font-size:.85rem; color:var(--sub); margin:0 0 8px; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
   .full { grid-column:1 / -1; }
-  .person header button.name small { display:block; font-weight:400; font-size:.8rem; color:var(--sub); margin-top:2px; }
-  .person header button.name small.none { color:#b3261e; }
-  .services { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:6px; margin-bottom:12px; }
-  label.chk { display:flex; align-items:center; gap:8px; margin:0; padding:9px 10px; border:1px solid var(--line); border-radius:8px; color:var(--text); font-size:.92rem; cursor:pointer; }
-  label.chk:has(input:checked) { border-color:var(--main); background:#e8f2ef; }
-  input[type="checkbox"] { display:inline-block; width:18px; height:18px; margin:0; padding:0; flex:none; accent-color:var(--main); }
-  h2 small { font-weight:400; color:var(--sub); font-size:.8rem; }
+
+  /* 체크 항목 */
+  .checks { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:6px; }
+  label.chk { display:flex; align-items:center; gap:8px; margin:0; padding:9px 10px; border:1px solid var(--line); border-radius:8px; color:var(--text); font-size:.92rem; cursor:pointer; background:#fff; }
+  label.chk.on { border-color:var(--main); background:var(--pick); }
+  label.chk.big { font-size:1rem; font-weight:600; }
+
+  /* 휴식제공 */
+  .rest-items { margin-top:10px; display:grid; gap:8px; }
+  .rest-item { display:flex; align-items:center; gap:8px; }
+  .rest-item label.chk { flex:1; }
+  .rest-item input[type="number"] { width:110px; margin:0; }
+
+  /* 대상자 */
+  .person { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; margin-bottom:10px; }
+  .person header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .person header button { padding:4px 10px; }
+  .person header button.name { flex:1; text-align:left; background:#fff; color:var(--text); border:none; padding:6px 0; font-weight:700; font-size:1.05rem; }
+  .person header button.name small { font-weight:400; font-size:.8rem; color:var(--sub); margin-left:6px; }
+  .person .caption { font-size:.85rem; color:var(--sub); margin:0 0 6px; }
+  .person .caption.none { color:var(--err); }
+  .person .detail { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+
   #save { width:100%; padding:14px; font-weight:600; }
   #status { min-height:1.4em; color:var(--main); font-weight:600; }
-  #status.error { color:#b3261e; }
+  #status.error { color:var(--err); }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -71,6 +82,8 @@
       <button type="button" role="tab" data-group="패트롤" aria-selected="false">패트롤</button>
     </div>
 
+    <div class="card" id="restCard"></div>
+
     <div class="card">
       <label>날짜 (이 날짜의 설문 응답만 검색, 활동일자로 저장)<input id="date" type="date" required></label>
     </div>
@@ -89,11 +102,6 @@
       <div id="people"></div>
     </div>
 
-    <div class="card">
-      <h2>휴식제공 <small>(대상자 선택 없이 수량만 입력)</small></h2>
-      <div id="rest" class="grid"></div>
-    </div>
-
     <button type="button" id="save"></button>
   </div>
 </main>
@@ -102,19 +110,26 @@
 // ▼ Apps Script 배포 후 받은 웹 앱 URL(…/exec)을 붙여 넣으세요.
 const API_URL = 'https://script.google.com/macros/s/AKfycbzxhefJ6W3UG2w8Wu6Bsg4fJYO5exkTCkJrsvgVzgjj9gmkOwWWcBi_xq8zrAV-kVAD/exec';
 
+// 서비스 목록. 서버(Code.gs)의 SERVICES / REST_ITEMS 와 같게 유지하세요.
+// 로그인할 때 서버가 목록을 보내 주면 서버 목록을 사용합니다.
+let SERVICES = ['개인상담', '심리상담(상담)', '심리상담(의료)', '교육(성교육)', '교육(의료)',
+  '진료 및 치료', '의약품', '의복', '위생', '교통(귀가)', '교통(연계)'];
+let REST_ITEMS = ['휴대폰 충전', '보드게임'];
+
 const $ = id => document.getElementById(id);
 const FIELDS = [['name','이름'], ['gender','성별'], ['age','나이(만 나이)'],
   ['runaway','가출 경험이 있나요?'], ['school','학교를 다니고 있나요?']];
-const selected = { '거점': [], '패트롤': [] };   // 거점/패트롤 입력 목록을 따로 보관
+const selected = { '거점': [], '패트롤': [] };   // 거점/패트롤 대상자 목록을 따로 보관
+const rest = { '거점': newRest(), '패트롤': newRest() };   // 휴식제공 (거점/패트롤 따로)
+const opened = new WeakSet();   // 설문 정보를 펼친 대상자
 let group = '거점';
 let password = '';
 let requestIds = {};
 let searchSeq = 0;
 let saving = false;
-const rest = { '거점': {}, '패트롤': {} };       // 휴식제공 수량 (거점/패트롤 따로)
-let services = [], restItems = [];               // 로그인할 때 서버에서 받아 옴
-const opened = new WeakSet();   // 세부정보를 펼친 대상자
-let currentDate = '';   // 대상자 목록을 만든 기준 날짜
+let currentDate = '';           // 대상자 목록을 만든 기준 날짜
+
+function newRest() { return { on: false, items: {} }; }   // items: { '보드게임': { on: true, qty: '2' } }
 
 function say(message, isError) {
   $('status').textContent = message || '';
@@ -147,8 +162,8 @@ async function login(value) {
   say('확인 중…');
   try {
     const data = await api({ action: 'login' });
-    services = data.services || [];
-    restItems = data.restItems || [];
+    if (Array.isArray(data.services) && data.services.length) SERVICES = data.services;
+    if (Array.isArray(data.restItems) && data.restItems.length) REST_ITEMS = data.restItems;
     let author = '';
     try {
       sessionStorage.setItem('password', value);
@@ -160,7 +175,8 @@ async function login(value) {
     $('login').hidden = true;
     $('app').hidden = false;
     render();
-    say('');
+    // 서버가 서비스 목록을 보내지 않으면 예전 버전 코드가 배포되어 있는 것
+    say(data.services ? '' : '서버(Apps Script)가 예전 버전입니다. 새 Code.gs를 붙여 넣고 "새 버전"으로 다시 배포해야 저장됩니다.', !data.services);
   } catch (err) { fail(err); }
 }
 
@@ -174,7 +190,7 @@ function showLogin() {
 
 function reset() {
   selected['거점'] = []; selected['패트롤'] = [];
-  rest['거점'] = {}; rest['패트롤'] = {};
+  rest['거점'] = newRest(); rest['패트롤'] = newRest();
   requestIds = {};
 }
 
@@ -192,6 +208,22 @@ function el(tag, text, className) {
   return node;
 }
 
+/** 체크 칸 하나 만들기 */
+function checkbox(text, checked, onChange, extraClass) {
+  const label = el('label', '', 'chk' + (checked ? ' on' : '') + (extraClass ? ' ' + extraClass : ''));
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = checked;
+  cb.disabled = saving;
+  cb.onchange = () => { label.classList.toggle('on', cb.checked); onChange(cb.checked); };
+  label.append(cb, document.createTextNode(text));
+  return label;
+}
+
+function changed() { delete requestIds[group]; updateSave(); }
+
+/* ───────── 검색 결과 ───────── */
+
 function showResults(list) {
   $('results').replaceChildren();
   if (!list.length) { $('results').append(el('p', '선택한 날짜에 해당하는 검색 결과가 없습니다.')); return; }
@@ -208,115 +240,144 @@ function showResults(list) {
       selected[group].push({ ...p, services: [] });
       delete requestIds[group];
       clearSearch();
-      say('');
+      say(p.name + ' 님을 추가했습니다. 서비스 지원내역을 선택하세요.');
       render();
     };
     $('results').append(b);
   });
 }
 
+/* ───────── 화면 그리기 ───────── */
+
 function render() {
-  const list = selected[group];
   $('searchTitle').textContent = group + ' 대상자 검색' + (group === '패트롤' ? ' (패트롤 + 패트롤(교육))' : '') +
     ($('date').value ? ' · ' + $('date').value : '');
-  $('listTitle').textContent = group + ' 대상자 · 서비스 지원내역 (' + list.length + '명)';
+  $('listTitle').textContent = group + ' 대상자 · 서비스 지원내역 (' + selected[group].length + '명)';
   $('save').textContent = group + ' 활동일지 저장';
   $('date').disabled = saving;
   renderRest();
+  renderPeople();
   updateSave();
-  $('people').replaceChildren();
-  if (!list.length) $('people').append(el('p', '이름을 검색해 대상자를 선택하세요.'));
+}
 
-  list.forEach((p, i) => {
-    const box = el('div', '', 'person');
-    const head = el('header');
-    const isOpen = opened.has(p);
-    const title = () => (isOpen ? '▾ ' : '▸ ') + (String(p.name || '').trim() || '(이름 없음)');
-    const summary = el('small');
-    const showSummary = () => {
-      summary.textContent = p.services.length ? p.services.join(', ') : '서비스 미선택';
-      summary.className = p.services.length ? '' : 'none';
-    };
-    showSummary();
-    const nameText = el('span', title());
-    const toggle = el('button', '', 'name');
-    toggle.append(nameText, summary);
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', isOpen);
-    toggle.onclick = () => { isOpen ? opened.delete(p) : opened.add(p); render(); };
-    const remove = el('button', '삭제', 'ghost');
-    remove.type = 'button';
-    remove.disabled = saving;
-    remove.onclick = () => { list.splice(i, 1); delete requestIds[group]; render(); };
-    head.append(toggle, remove);
-    box.append(head);
-    if (!isOpen) { $('people').append(box); return; }   // 접힌 상태: 이름만 표시
+/** 휴식제공: 체크하면 항목이 나오고, 항목을 체크하면 수량을 입력 */
+function renderRest() {
+  const r = rest[group];
+  const card = $('restCard');
+  card.replaceChildren(checkbox('휴식제공', r.on, on => {
+    r.on = on; changed(); renderRest();
+  }, 'big'));
+  if (!r.on) return;
 
-    const detail = el('div', '', 'detail');
-    // 서비스 지원내역 (여러 개 선택)
-    detail.append(el('p', '서비스 지원내역 (여러 개 선택 가능)', 'meta'));
-    const svc = el('div', '', 'services');
-    services.forEach(name => {
-      const box2 = el('label', '', 'chk');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = p.services.includes(name);
-      cb.disabled = saving;
-      cb.onchange = () => {
-        p.services = services.filter(x => x === name ? cb.checked : p.services.includes(x));
-        delete requestIds[group];
-        showSummary();
-      };
-      box2.append(cb, document.createTextNode(name));
-      svc.append(box2);
-    });
-    detail.append(svc);
-    detail.append(el('p', '설문 정보 · ' + p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : ''), 'meta'));
-    const grid = el('div', '', 'grid');
-    FIELDS.forEach(([key, caption]) => {
-      const label = el('label', caption, ['runaway','school'].includes(key) ? 'full' : '');
-      const input = el('input');
-      input.value = p[key] || '';
-      input.maxLength = 1000;
-      input.disabled = saving;
-      input.oninput = () => {
-        p[key] = input.value;
-        delete requestIds[group];
-        if (key === 'name') nameText.textContent = title();
-      };
-      label.append(input);
-      grid.append(label);
-    });
-    detail.append(grid);
-    box.append(detail);
-    $('people').append(box);
+  const box = el('div', '', 'rest-items');
+  REST_ITEMS.forEach(name => {
+    const item = r.items[name] || (r.items[name] = { on: false, qty: '' });
+    const line = el('div', '', 'rest-item');
+    const qty = el('input');
+    qty.type = 'number';
+    qty.min = 1; qty.max = 9999; qty.step = 1;
+    qty.inputMode = 'numeric';
+    qty.placeholder = '수량';
+    qty.setAttribute('aria-label', name + ' 수량');
+    qty.value = item.qty;
+    qty.disabled = saving || !item.on;
+    qty.oninput = () => { item.qty = qty.value; changed(); };
+    line.append(checkbox(name, item.on, on => {
+      item.on = on;
+      qty.disabled = saving || !on;
+      if (on && !item.qty) { item.qty = '1'; qty.value = '1'; }
+      if (on) qty.focus();
+      changed();
+    }), qty);
+    box.append(line);
   });
+  card.append(box);
 }
 
-function hasRest(g) {
-  return restItems.some(k => Number(rest[g][k]) > 0);
+/** 휴식제공에서 체크한 항목과 수량 */
+function restPayload(g) {
+  const r = rest[g], out = {};
+  if (!r.on) return out;
+  REST_ITEMS.forEach(name => { const it = r.items[name]; if (it && it.on) out[name] = it.qty; });
+  return out;
 }
+
+function hasRest(g) { return Object.keys(restPayload(g)).length > 0; }
 
 function updateSave() {
   $('save').disabled = saving || (!selected[group].length && !hasRest(group));
 }
 
-function renderRest() {
-  $('rest').replaceChildren();
-  restItems.forEach(k => {
-    const label = el('label', k + ' 수량');
-    const input = el('input');
-    input.type = 'number';
-    input.min = 0; input.max = 9999; input.step = 1;
-    input.inputMode = 'numeric';
-    input.placeholder = '0';
-    input.value = rest[group][k] || '';
-    input.disabled = saving;
-    input.oninput = () => { rest[group][k] = input.value; delete requestIds[group]; updateSave(); };
-    label.append(input);
-    $('rest').append(label);
+/** 대상자: 이름 + 서비스 선택은 항상 보이고, 이름을 누르면 설문 정보가 펼쳐짐 */
+function renderPeople() {
+  const list = selected[group];
+  $('people').replaceChildren();
+  if (!list.length) $('people').append(el('p', '이름을 검색해 대상자를 선택하세요.'));
+
+  list.forEach((p, i) => {
+    const box = el('div', '', 'person');
+    const isOpen = opened.has(p);
+
+    // 머리줄: 이름(누르면 설문 정보 열기/닫기) + 삭제
+    const head = el('header');
+    const nameText = el('span', String(p.name || '').trim() || '(이름 없음)');
+    const toggle = el('button', '', 'name');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', isOpen);
+    toggle.append(document.createTextNode(isOpen ? '▾ ' : '▸ '), nameText, el('small', isOpen ? '설문 정보 닫기' : '설문 정보 보기'));
+    toggle.onclick = () => { isOpen ? opened.delete(p) : opened.add(p); renderPeople(); };
+    const remove = el('button', '삭제', 'ghost');
+    remove.type = 'button';
+    remove.disabled = saving;
+    remove.onclick = () => { list.splice(i, 1); changed(); render(); };
+    head.append(toggle, remove);
+
+    // 서비스 지원내역 (여러 개 선택)
+    const caption = el('p');
+    const showCaption = () => {
+      caption.textContent = p.services.length
+        ? '서비스 지원내역 (' + p.services.length + '개 선택)'
+        : '서비스 지원내역을 선택하세요 (여러 개 선택 가능)';
+      caption.className = 'caption' + (p.services.length ? '' : ' none');
+    };
+    showCaption();
+    const checks = el('div', '', 'checks');
+    SERVICES.forEach(name => {
+      checks.append(checkbox(name, p.services.includes(name), on => {
+        p.services = SERVICES.filter(x => x === name ? on : p.services.includes(x));
+        showCaption();
+        changed();
+      }));
+    });
+    box.append(head, caption, checks);
+
+    // 설문 정보 (펼쳤을 때만)
+    if (isOpen) {
+      const detail = el('div', '', 'detail');
+      detail.append(el('p', '설문 정보 · ' + p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : ''), 'caption'));
+      const grid = el('div', '', 'grid');
+      FIELDS.forEach(([key, caption]) => {
+        const label = el('label', caption, ['runaway','school'].includes(key) ? 'full' : '');
+        const input = el('input');
+        input.value = p[key] || '';
+        input.maxLength = 1000;
+        input.disabled = saving;
+        input.oninput = () => {
+          p[key] = input.value;
+          if (key === 'name') nameText.textContent = input.value.trim() || '(이름 없음)';
+          changed();
+        };
+        label.append(input);
+        grid.append(label);
+      });
+      detail.append(grid);
+      box.append(detail);
+    }
+    $('people').append(box);
   });
 }
+
+/* ───────── 이벤트 ───────── */
 
 $('login').onsubmit = e => { e.preventDefault(); login($('password').value); };
 $('author').onchange = () => {
@@ -332,7 +393,7 @@ $('logout').onclick = () => {
   say('');
 };
 
-// 날짜를 바꾸면 그 날짜 기준으로 다시 검색해야 하므로 선택 목록을 비웁니다.
+// 날짜를 바꾸면 그 날짜 기준으로 다시 검색해야 하므로 대상자 목록을 비웁니다. (휴식제공은 유지)
 $('date').onchange = () => {
   const value = $('date').value;
   if (value === currentDate) return;
@@ -378,6 +439,14 @@ $('save').onclick = async () => {
   const g = group;
   if (!$('author').value) { say('작성자를 선택하세요.', true); return; }
   if (!$('date').value) { say('활동일자를 선택하세요.', true); return; }
+  const restData = restPayload(g);
+  for (const name of Object.keys(restData)) {
+    const n = Number(restData[name]);
+    if (!Number.isInteger(n) || n < 1) { say(name + ' 수량을 1 이상 입력하세요.', true); return; }
+  }
+  const noService = selected[g].filter(p => !p.services.length).map(p => p.name);
+  if (noService.length && !confirm('서비스 지원내역을 선택하지 않은 대상자가 있습니다: ' + noService.join(', ') + '\n그대로 저장할까요?')) return;
+
   const requestId = requestIds[g] || (requestIds[g] = Date.now() + '-' + Math.random().toString(36).slice(2));
   saving = true;
   render();
@@ -386,15 +455,16 @@ $('save').onclick = async () => {
     const people = selected[g].map(p => ({ source: p.source, answeredAt: p.answeredAt, name: p.name,
       gender: p.gender, age: p.age, runaway: p.runaway, school: p.school, services: p.services }));
     const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value,
-      people, rest: rest[g], requestId: requestId + $('date').value });
+      people, rest: restData, requestId: requestId + $('date').value });
     selected[g] = [];
-    rest[g] = {};
+    rest[g] = newRest();
     delete requestIds[g];
+    const saved = data.saved || {};
     const parts = [];
-    if (data.saved.people) parts.push('대상자 ' + data.saved.people + '명');
-    if (data.saved.rest) parts.push('휴식제공(' + restItems.filter(k => data.saved.rest[k] > 0)
-      .map(k => k + ' ' + data.saved.rest[k]).join(', ') + ')');
-    say(g + ' ' + parts.join(', ') + ' 저장 완료');
+    if (saved.people) parts.push('대상자 ' + saved.people + '명');
+    if (saved.rest) parts.push('휴식제공(' + REST_ITEMS.filter(k => saved.rest[k] > 0)
+      .map(k => k + ' ' + saved.rest[k]).join(', ') + ')');
+    say(g + ' ' + (parts.join(', ') || '활동일지') + ' 저장 완료');
   } catch (err) {
     fail(err);
   } finally {
