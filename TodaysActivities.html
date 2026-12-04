@@ -110,6 +110,11 @@
   .hbar .track { height: 10px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
   .hbar .fill { height: 100%; border-radius: 0 4px 4px 0; }
   .hbar .v { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2ch; text-align: right; }
+  .hbar.zero .k, .hbar.zero .v { color: var(--text-secondary); font-weight: 400; }
+  .svc-total { font-size: 13px; color: var(--text-secondary); margin: -6px 0 4px; }
+  .svc-total b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .svc-block h4 .range { font-weight: 500; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); }
+  .zero-note { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
   .metric-row { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--grid); }
   .metric-row b { font-variant-numeric: tabular-nums; }
 
@@ -143,7 +148,7 @@
     }
     table.sticky-first tr.subtotal td:first-child { background: var(--surface-2); }
     /* 서비스 요약 표: 상세는 아래 카드에 있으므로 건수만 */
-    table.svc-table th:nth-child(n+3), table.svc-table td:nth-child(n+3) { display: none; }
+    table.svc-table th:nth-child(n+4), table.svc-table td:nth-child(n+4) { display: none; }
   }
   @media print { .actions, details { display: none; } body { background: #fff; } }
 </style>
@@ -176,7 +181,7 @@
   <div class="grid2" id="peopleCharts"></div>
 
   <!-- 서비스 -->
-  <div class="section-title">서비스 제공 현황 <small>활동일지·휴식제공 기록 기준, 대상자 정보 제외</small></div>
+  <div class="section-title">서비스 제공 현황 <small>활동일지 K~Z열 서비스 항목 · 휴식제공 기록 기준, 대상자 정보 제외</small></div>
   <div class="card table-scroll" style="margin-bottom:12px"><table id="serviceTable" class="svc-table"></table></div>
   <div class="grid3" id="serviceCards"></div>
 
@@ -475,39 +480,60 @@ function orderKeys(obj, order) {
 }
 
 /* ───────────── 서비스 ───────────── */
+function svcTotal(s) {
+  const m = (s.metrics || []).filter((x) => x.type === 'count').reduce((a, x) => a + (x.value || 0), 0);
+  const c = (s.categories || []).reduce((a, cat) => a + cat.items.reduce((b, i) => b + i.v, 0), 0);
+  return m + c;
+}
+function hbarList(items, color) {
+  const max = Math.max(1, ...items.map((i) => i.v));
+  return items.map((i) => `<div class="hbar${i.v ? '' : ' zero'}" title="${esc(i.k)}: ${fmt(i.v)}"><span class="k">${esc(i.k)}</span>
+    <span class="track"><span class="fill" style="display:block;width:${(i.v / max) * 100}%;background:${color}"></span></span>
+    <span class="v">${fmt(i.v)}</span></div>`).join('');
+}
 function renderServices(services) {
   // 요약 표
-  let t = `<thead><tr><th>구분</th><th>기록 건수</th><th style="text-align:left">수치 항목 (합계)</th><th style="text-align:left">주요 제공 내용</th></tr></thead><tbody>`;
+  let t = `<thead><tr><th>구분</th><th>기록 건수</th><th>서비스 제공 합계</th><th style="text-align:left">주요 제공 서비스</th><th style="text-align:left">수치 항목 (합계)</th></tr></thead><tbody>`;
   services.forEach((s) => {
-    const metrics = (s.metrics || []).map((m) => `${esc(m.name)} ${fmt(m.value)}`).join(' · ') || '-';
-    const tops = (s.categories || []).flatMap((c) => c.items.slice(0, 2).map((it) => `${esc(it.k)} ${fmt(it.v)}`)).slice(0, 4).join(' · ') || '-';
+    const counts = [
+      ...(s.metrics || []).filter((m) => m.type === 'count').map((m) => ({ k: m.name, v: m.value })),
+      ...(s.categories || []).flatMap((c) => c.items.map((i) => ({ k: i.k, v: i.v }))),
+    ].filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+    const tops = counts.slice(0, 4).map((x) => `${esc(x.k)} ${fmt(x.v)}`).join(' · ') + (counts.length > 4 ? ` 외 ${counts.length - 4}개` : '') || '-';
+    const sums = (s.metrics || []).filter((m) => m.type === 'sum').map((m) => `${esc(m.name)} ${fmt(m.value)}`).join(' · ') || '-';
     t += `<tr><td><span class="name"><i class="dot" style="background:var(${SERVICE_COLORS[s.key] || '--s-hub'})"></i>${esc(s.label)}</span></td>
-      <td><b>${fmt(s.records)}</b>건</td><td style="text-align:left;white-space:normal">${metrics}</td><td style="text-align:left;white-space:normal">${tops}</td></tr>`;
+      <td><b>${fmt(s.records)}</b>건</td><td><b>${fmt(svcTotal(s))}</b>건</td>
+      <td style="text-align:left;white-space:normal">${tops}</td><td style="text-align:left;white-space:normal">${sums}</td></tr>`;
   });
   const sumRec = services.reduce((a, s) => a + (s.records || 0), 0);
-  t += `<tr class="total"><td>전체</td><td><b>${fmt(sumRec)}</b>건</td><td></td><td></td></tr></tbody>`;
+  const sumSvc = services.reduce((a, s) => a + svcTotal(s), 0);
+  t += `<tr class="total"><td>전체</td><td><b>${fmt(sumRec)}</b>건</td><td><b>${fmt(sumSvc)}</b>건</td><td></td><td></td></tr></tbody>`;
   document.getElementById('serviceTable').innerHTML = t;
 
   // 카드
   document.getElementById('serviceCards').innerHTML = services.map((s) => {
     const color = `var(${SERVICE_COLORS[s.key] || '--s-hub'})`;
+    const countM = (s.metrics || []).filter((m) => m.type === 'count');
+    const sumM = (s.metrics || []).filter((m) => m.type === 'sum');
     let body = '';
-    if (!s.records) body = '<div class="empty" style="height:80px">오늘 기록이 없습니다</div>';
-    if ((s.metrics || []).length) {
-      body += `<div class="svc-block"><h4>수치 항목</h4>${s.metrics.map((m) =>
-        `<div class="metric-row"><span>${esc(m.name)}</span><b>${fmt(m.value)}${m.type === 'count' ? '건' : ''}</b></div>`).join('')}</div>`;
+    if (!s.records) body = '<div class="empty" style="height:60px">오늘 기록이 없습니다</div>';
+    if (countM.length) {
+      const zeros = countM.filter((m) => !m.value).length;
+      body += `<div class="svc-block"><h4>서비스 항목별 제공 건수${s.serviceCols ? ` <span class="range">${esc(s.serviceCols)}열</span>` : ''}</h4>
+        ${hbarList(countM.map((m) => ({ k: m.name, v: m.value })), color)}
+        ${zeros ? `<div class="zero-note">${zeros}개 항목은 오늘 제공 0건</div>` : ''}</div>`;
+    }
+    if (sumM.length) {
+      body += `<div class="svc-block"><h4>수치 항목 (합계)</h4>${sumM.map((m) =>
+        `<div class="metric-row"><span>${esc(m.name)}</span><b>${fmt(m.value)}</b></div>`).join('')}</div>`;
     }
     (s.categories || []).forEach((c) => {
-      const items = c.items.slice(0, 8);
-      const max = Math.max(1, ...items.map((i) => i.v));
-      body += `<div class="svc-block"><h4>${esc(c.name)}</h4>${items.map((i) =>
-        `<div class="hbar" title="${esc(i.k)}: ${fmt(i.v)}"><span class="k">${esc(i.k)}</span>
-          <span class="track"><span class="fill" style="display:block;width:${(i.v / max) * 100}%;background:${color}"></span></span>
-          <span class="v">${fmt(i.v)}</span></div>`).join('')}</div>`;
+      body += `<div class="svc-block"><h4>${esc(c.name)}</h4>${hbarList(c.items.slice(0, 8), color)}</div>`;
     });
     return `<div class="card">
       <div class="svc-head"><h3><i class="dot" style="background:${color}"></i>${esc(s.label)}</h3>
-      <div class="count">${fmt(s.records)}<small>건</small></div></div>${body}</div>`;
+      <div class="count">${fmt(s.records)}<small>건</small></div></div>
+      <div class="svc-total">서비스 제공 합계 <b>${fmt(svcTotal(s))}</b>건</div>${body}</div>`;
   }).join('');
 }
 
@@ -553,13 +579,17 @@ function demoData(date) {
     ok: true, date, generatedAt: new Date().toISOString(),
     people: { hub, patrol, patrolEdu: edu, patrolTotal, total: merge([hub, patrolTotal], '전체') },
     services: [
-      { key: 'hubLog', label: '거점활동일지', records: 18,
-        metrics: [{ name: '상담', type: 'count', value: 9 }, { name: '식사제공(명)', type: 'sum', value: 14 }],
-        categories: [{ name: '제공 서비스', items: [{ k: '간식', v: 15 }, { k: '위생용품', v: 7 }, { k: '의류', v: 3 }, { k: '의료연계', v: 1 }] }] },
-      { key: 'patrolLog', label: '패트롤 활동일지', records: 3,
-        metrics: [{ name: '참여 인력(명)', type: 'sum', value: 8 }],
-        categories: [{ name: '활동 장소', items: [{ k: '행복로', v: 2 }, { k: '중앙공원', v: 1 }] }, { name: '활동 유형', items: [{ k: '발굴', v: 2 }, { k: '예방교육', v: 1 }] }] },
-      { key: 'rest', label: '휴식제공', records: 6, metrics: [{ name: '이용 시간(시간)', type: 'sum', value: 11 }],
+      { key: 'hubLog', label: '거점활동일지', records: 18, serviceCols: 'K:Z',
+        metrics: [['식사', 14], ['간식', 16], ['샤워', 5], ['세탁', 3], ['위생용품', 7], ['의류', 2], ['의료지원', 1], ['개별상담', 9],
+          ['집단상담', 0], ['학업·진로', 2], ['쉼터 연계', 1], ['가족 연계', 0], ['문화활동', 6], ['교통비', 0]].map(([name, value], i) =>
+          ({ name, value, type: 'count', col: String.fromCharCode(75 + i) })).concat([{ name: '이용시간(분)', type: 'sum', value: 1260, col: 'Y' }]),
+        categories: [] },
+      { key: 'patrolLog', label: '패트롤 활동일지', records: 32, serviceCols: 'K:Z',
+        metrics: [['물품 · 홍보물', 32], ['물품 · 간식', 25], ['물품 · 핫팩', 18], ['물품 · 보조배터리', 9], ['상담 · 현장상담', 14],
+          ['상담 · 심층상담', 3], ['연계 · 쉼터', 2], ['연계 · 상담센터', 1], ['연계 · 의료', 0]].map(([name, value], i) =>
+          ({ name, value, type: 'count', col: String.fromCharCode(75 + i) })),
+        categories: [] },
+      { key: 'rest', label: '휴식제공', records: 6, serviceCols: null, metrics: [{ name: '이용 시간(분)', type: 'sum', value: 340 }],
         categories: [{ name: '휴식 유형', items: [{ k: '쉼터 휴식', v: 4 }, { k: '샤워', v: 2 }] }] },
     ],
     errors: [],
