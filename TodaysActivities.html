@@ -401,7 +401,14 @@ async function load(nocache) {
         data = await fetchJSON(url.toString());
       }
       if (!data.ok) throw new Error(data.error || '알 수 없는 오류');
-      if (data.errors && data.errors.length) showBanner('warn', '일부 데이터를 읽지 못했습니다: ' + data.errors.join(' / '));
+      // '열을 찾지 못함' 안내는 문구만 바꿔 표시, 그 외 오류는 기존 문구 그대로
+      const allErrs = data.errors || [];
+      const zeroNote = allErrs.some((e) => /열을 찾지 못함/.test(e));
+      const errs = allErrs.filter((e) => !/열을 찾지 못함/.test(e));
+      const msgs = [];
+      if (errs.length) msgs.push('일부 데이터를 읽지 못했습니다: ' + errs.join(' / '));
+      if (zeroNote) msgs.push('데이터 값이 없는 항목은 0으로 표기');
+      if (msgs.length) showBanner('warn', msgs.join(' · '));
       else showBanner(null);
     }
     if (seq !== reqSeq) return; // 그 사이 다른 날짜를 고른 경우 이전 응답은 버림
