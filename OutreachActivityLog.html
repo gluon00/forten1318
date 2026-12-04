@@ -53,6 +53,11 @@
   .person header button.name small { font-weight:400; font-size:.8rem; color:var(--sub); margin-left:6px; }
   .person .caption { font-size:.85rem; color:var(--sub); margin:0 0 6px; }
   .person .caption.none { color:var(--err); }
+  .person .split { border:0; border-top:1px solid var(--line); margin:12px 0 10px; }
+  .supplies { display:grid; gap:8px; }
+  .supply { display:grid; grid-template-columns:1fr 100px; gap:6px 8px; align-items:center; }
+  .supply input { margin:0; }
+  .supply .note { grid-column:1 / -1; }
   .person .detail { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
 
   #save { width:100%; padding:14px; font-weight:600; }
@@ -110,10 +115,10 @@
 // ▼ Apps Script 배포 후 받은 웹 앱 URL(…/exec)을 붙여 넣으세요.
 const API_URL = 'https://script.google.com/macros/s/AKfycbzxhefJ6W3UG2w8Wu6Bsg4fJYO5exkTCkJrsvgVzgjj9gmkOwWWcBi_xq8zrAV-kVAD/exec';
 
-// 서비스 목록. 서버(Code.gs)의 SERVICES / REST_ITEMS 와 같게 유지하세요.
+// 서비스 목록. 서버(Code.gs)의 SERVICES / SUPPLIES / REST_ITEMS 와 같게 유지하세요.
 // 로그인할 때 서버가 목록을 보내 주면 서버 목록을 사용합니다.
-let SERVICES = ['개인상담', '심리상담(상담)', '심리상담(의료)', '교육(성교육)', '교육(의료)',
-  '진료 및 치료', '의약품', '의복', '위생', '교통(귀가)', '교통(연계)'];
+let SERVICES = ['개인상담', '심리상담(상담)', '심리상담(의료)', '교육(성교육)', '교육(의료)', '진료 및 치료'];
+let SUPPLIES = ['의약품', '의복', '위생', '교통(귀가)', '교통(연계)'];   // 선택 후 수량 + 비고 입력
 let REST_ITEMS = ['휴대폰 충전', '보드게임'];
 
 const $ = id => document.getElementById(id);
@@ -163,6 +168,7 @@ async function login(value) {
   try {
     const data = await api({ action: 'login' });
     if (Array.isArray(data.services) && data.services.length) SERVICES = data.services;
+    if (Array.isArray(data.supplies) && data.supplies.length) SUPPLIES = data.supplies;
     if (Array.isArray(data.restItems) && data.restItems.length) REST_ITEMS = data.restItems;
     let author = '';
     try {
@@ -176,7 +182,7 @@ async function login(value) {
     $('app').hidden = false;
     render();
     // 서버가 서비스 목록을 보내지 않으면 예전 버전 코드가 배포되어 있는 것
-    say(data.services ? '' : '서버(Apps Script)가 예전 버전입니다. 새 Code.gs를 붙여 넣고 "새 버전"으로 다시 배포해야 저장됩니다.', !data.services);
+    say(data.supplies ? '' : '서버(Apps Script)가 예전 버전입니다. 새 Code.gs를 붙여 넣고 "새 버전"으로 다시 배포해야 저장됩니다.', !data.supplies);
   } catch (err) { fail(err); }
 }
 
@@ -237,7 +243,7 @@ function showResults(list) {
     b.onclick = () => {
       const key = x => [x.source, x.answeredAt, x.name].join('|');
       if (selected[group].some(x => key(x) === key(p))) { say('이미 선택한 대상자입니다.', true); return; }
-      selected[group].push({ ...p, services: [] });
+      selected[group].push({ ...p, services: [], supplies: {} });
       delete requestIds[group];
       clearSearch();
       say(p.name + ' 님을 추가했습니다. 서비스 지원내역을 선택하세요.');
@@ -304,6 +310,8 @@ function restPayload(g) {
 
 function hasRest(g) { return Object.keys(restPayload(g)).length > 0; }
 
+function serviceCount(p) { return p.services.length + Object.keys(p.supplies).length; }
+
 function updateSave() {
   $('save').disabled = saving || (!selected[group].length && !hasRest(group));
 }
@@ -335,10 +343,9 @@ function renderPeople() {
     // 서비스 지원내역 (여러 개 선택)
     const caption = el('p');
     const showCaption = () => {
-      caption.textContent = p.services.length
-        ? '서비스 지원내역 (' + p.services.length + '개 선택)'
-        : '서비스 지원내역을 선택하세요 (여러 개 선택 가능)';
-      caption.className = 'caption' + (p.services.length ? '' : ' none');
+      const n = serviceCount(p);
+      caption.textContent = n ? '서비스 지원내역 (' + n + '개 선택)' : '서비스 지원내역을 선택하세요 (여러 개 선택 가능)';
+      caption.className = 'caption' + (n ? '' : ' none');
     };
     showCaption();
     const checks = el('div', '', 'checks');
@@ -349,7 +356,40 @@ function renderPeople() {
         changed();
       }));
     });
-    box.append(head, caption, checks);
+    box.append(head, caption, checks, el('hr', '', 'split'));
+
+    // 물품·교통: 선택하면 수량과 비고 입력
+    const supplies = el('div', '', 'supplies');
+    SUPPLIES.forEach(name => {
+      const it = p.supplies[name];
+      const row = el('div', '', 'supply');
+      const qty = el('input');
+      qty.type = 'number';
+      qty.min = 1; qty.max = 9999; qty.step = 1;
+      qty.inputMode = 'numeric';
+      qty.placeholder = '수량';
+      qty.setAttribute('aria-label', name + ' 수량');
+      qty.value = it ? it.qty : '';
+      qty.disabled = saving || !it;
+      qty.oninput = () => { p.supplies[name].qty = qty.value; changed(); };
+      row.append(checkbox(name, !!it, on => {
+        if (on) p.supplies[name] = { qty: '1', note: '' }; else delete p.supplies[name];
+        changed();
+        renderPeople();
+      }), qty);
+      if (it) {
+        const note = el('input', '', 'note');
+        note.placeholder = name + ' 비고';
+        note.setAttribute('aria-label', name + ' 비고');
+        note.maxLength = 1000;
+        note.value = it.note || '';
+        note.disabled = saving;
+        note.oninput = () => { p.supplies[name].note = note.value; changed(); };
+        row.append(note);
+      }
+      supplies.append(row);
+    });
+    box.append(supplies);
 
     // 설문 정보 (펼쳤을 때만)
     if (isOpen) {
@@ -444,7 +484,13 @@ $('save').onclick = async () => {
     const n = Number(restData[name]);
     if (!Number.isInteger(n) || n < 1) { say(name + ' 수량을 1 이상 입력하세요.', true); return; }
   }
-  const noService = selected[g].filter(p => !p.services.length).map(p => p.name);
+  for (const p of selected[g]) {
+    for (const name of Object.keys(p.supplies)) {
+      const n = Number(p.supplies[name].qty);
+      if (!Number.isInteger(n) || n < 1) { say(p.name + ': ' + name + ' 수량을 1 이상 입력하세요.', true); return; }
+    }
+  }
+  const noService = selected[g].filter(p => !serviceCount(p)).map(p => p.name);
   if (noService.length && !confirm('서비스 지원내역을 선택하지 않은 대상자가 있습니다: ' + noService.join(', ') + '\n그대로 저장할까요?')) return;
 
   const requestId = requestIds[g] || (requestIds[g] = Date.now() + '-' + Math.random().toString(36).slice(2));
@@ -453,7 +499,7 @@ $('save').onclick = async () => {
   say('저장 중…');
   try {
     const people = selected[g].map(p => ({ source: p.source, answeredAt: p.answeredAt, name: p.name,
-      gender: p.gender, age: p.age, runaway: p.runaway, school: p.school, services: p.services }));
+      gender: p.gender, age: p.age, runaway: p.runaway, school: p.school, services: p.services, supplies: p.supplies }));
     const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value,
       people, rest: restData, requestId: requestId + $('date').value });
     selected[g] = [];
