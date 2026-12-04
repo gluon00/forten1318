@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>아웃리치 활동일지</title>
+<style>
+  :root { --main:#1f6f5f; --line:#d9e0de; --bg:#f4f7f6; --text:#1d2725; --sub:#66736f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:16px 14px 48px; }
+  h1 { font-size:1.4rem; margin:8px 0 16px; }
+  h2 { font-size:1.02rem; margin:0 0 10px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:.85rem; color:var(--sub); margin-bottom:8px; }
+  input, textarea, select { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; font-size:16px; color:var(--text); border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { font:inherit; padding:10px 14px; border-radius:8px; border:1px solid var(--main); background:var(--main); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.ghost { background:#fff; color:var(--main); }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tabs button { background:#fff; color:var(--main); font-weight:600; }
+  .tabs button[aria-selected="true"] { background:var(--main); color:#fff; }
+  .row { display:flex; gap:8px; align-items:flex-end; }
+  .row > label { flex:1; margin:0; }
+  .result { display:block; width:100%; text-align:left; margin-top:8px; background:#fff; color:var(--text); border-color:var(--line); }
+  .result small { display:block; color:var(--sub); }
+  .person { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .person header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; font-size:.85rem; color:var(--sub); }
+  .person header button { padding:4px 10px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
+  .full { grid-column:1 / -1; }
+  #status { min-height:1.4em; color:var(--main); font-weight:600; }
+  #status.error { color:#b3261e; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>아웃리치 활동일지</h1>
+  <p id="status" role="status"></p>
+
+  <form id="login" class="card">
+    <label>비밀번호<input id="password" type="password" autocomplete="off" required></label>
+    <button>들어가기</button>
+  </form>
+
+  <div id="app" hidden>
+    <div class="card row" style="align-items:center;justify-content:space-between">
+      <label style="flex:1;margin:0">작성자<select id="author"></select></label>
+      <button type="button" class="ghost" id="logout">나가기</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-group="거점" aria-selected="true">거점</button>
+      <button type="button" role="tab" data-group="패트롤" aria-selected="false">패트롤</button>
+    </div>
+
+    <div class="card">
+      <label>활동일자<input id="date" type="date" required></label>
+    </div>
+
+    <form id="searchForm" class="card">
+      <h2 id="searchTitle"></h2>
+      <div class="row">
+        <label>이름<input id="query" autocomplete="off" placeholder="두 글자 이상" required></label>
+        <button id="searchBtn">검색</button>
+      </div>
+      <div id="results"></div>
+    </form>
+
+    <div class="card">
+      <h2 id="listTitle"></h2>
+      <div id="people"></div>
+      <button type="button" id="save" style="width:100%"></button>
+    </div>
+  </div>
+</main>
+
+<script>
+// ▼ Apps Script 배포 후 받은 웹 앱 URL(…/exec)을 붙여 넣으세요.
+const API_URL = 'https://script.google.com/macros/library/d/10aszIcUGacbNOf1Gd9yi6bWq_73m1AgJds92yBoKNv_3BdBbHN5d28SL/2';
+
+const $ = id => document.getElementById(id);
+const FIELDS = [['name','이름'], ['gender','성별'], ['age','나이(만 나이)'],
+  ['runaway','가출 경험이 있나요?'], ['school','학교를 다니고 있나요?'], ['memo','특이사항(선택)']];
+const selected = { '거점': [], '패트롤': [] };   // 거점/패트롤 입력 목록을 따로 보관
+let group = '거점';
+let password = '';
+let requestIds = {};
+let searchSeq = 0;
+let saving = false;
+
+function say(message, isError) {
+  $('status').textContent = message || '';
+  $('status').className = isError ? 'error' : '';
+  if (message) $('status').scrollIntoView({ block: 'nearest' });
+}
+
+async function api(body) {
+  // text/plain 으로 보내야 Apps Script에서 CORS 사전요청 없이 동작합니다.
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ password, ...body })
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    if (data.error === 'AUTH') showLogin();
+    throw new Error(data.message);
+  }
+  return data;
+}
+
+function fail(err) {
+  say(err instanceof TypeError || err instanceof SyntaxError
+    ? '서버에 연결하지 못했습니다. 인터넷과 웹 앱 URL·배포 설정을 확인하세요.' : err.message, true);
+}
+
+async function login(value) {
+  password = value;
+  say('확인 중…');
+  try {
+    const data = await api({ action: 'login' });
+    let author = '';
+    try {
+      sessionStorage.setItem('password', value);
+      author = sessionStorage.getItem('author') || '';
+    } catch (e) {}
+    $('author').replaceChildren(new Option('선택하세요', ''), ...data.authors.map(n => new Option(n, n)));
+    $('author').value = data.authors.includes(author) ? author : '';
+    $('password').value = '';
+    $('login').hidden = true;
+    $('app').hidden = false;
+    render();
+    say('');
+  } catch (err) { fail(err); }
+}
+
+function showLogin() {
+  try { sessionStorage.removeItem('password'); } catch (e) {}
+  password = '';
+  clearSearch();
+  $('app').hidden = true;
+  $('login').hidden = false;
+}
+
+function reset() {
+  selected['거점'] = []; selected['패트롤'] = [];
+  requestIds = {};
+}
+
+function clearSearch() {
+  searchSeq++;               // 진행 중인 검색 결과는 버림
+  $('query').value = '';
+  $('results').replaceChildren();
+  $('searchBtn').disabled = false;
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function showResults(list) {
+  $('results').replaceChildren();
+  if (!list.length) { $('results').append(el('p', '검색 결과가 없습니다.')); return; }
+  list.forEach(p => {
+    const b = el('button', '', 'result');
+    b.type = 'button';
+    b.append(el('strong', p.name),
+      el('small', [p.gender, p.age && '만 ' + String(p.age).replace(/[만세\s]/g, '') + '세', p.source, p.answeredAt].filter(Boolean).join(' · ')));
+    b.onclick = () => {
+      const key = x => [x.source, x.answeredAt, x.name].join('|');
+      if (selected[group].some(x => key(x) === key(p))) { say('이미 선택한 대상자입니다.', true); return; }
+      selected[group].push({ ...p, memo: '' });
+      delete requestIds[group];
+      clearSearch();
+      say('');
+      render();
+    };
+    $('results').append(b);
+  });
+}
+
+function render() {
+  const list = selected[group];
+  $('searchTitle').textContent = group + ' 대상자 검색' + (group === '패트롤' ? ' (패트롤 + 패트롤(교육))' : '');
+  $('listTitle').textContent = group + ' 대상자 정보 입력 (' + list.length + '명)';
+  $('save').textContent = group + ' 활동일지 저장';
+  $('save').disabled = saving || !list.length;
+  $('people').replaceChildren();
+  if (!list.length) $('people').append(el('p', '이름을 검색해 대상자를 선택하세요.'));
+
+  list.forEach((p, i) => {
+    const box = el('div', '', 'person');
+    const head = el('header');
+    const remove = el('button', '삭제', 'ghost');
+    remove.type = 'button';
+    remove.disabled = saving;
+    remove.onclick = () => { list.splice(i, 1); delete requestIds[group]; render(); };
+    head.append(el('span', p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : '')), remove);
+    const grid = el('div', '', 'grid');
+    FIELDS.forEach(([key, title]) => {
+      const label = el('label', title, ['runaway','school','memo'].includes(key) ? 'full' : '');
+      const input = el(key === 'memo' ? 'textarea' : 'input');
+      input.value = p[key] || '';
+      input.maxLength = 1000;
+      input.disabled = saving;
+      input.oninput = () => { p[key] = input.value; delete requestIds[group]; };
+      label.append(input);
+      grid.append(label);
+    });
+    box.append(head, grid);
+    $('people').append(box);
+  });
+}
+
+$('login').onsubmit = e => { e.preventDefault(); login($('password').value); };
+$('author').onchange = () => {
+  try { sessionStorage.setItem('author', $('author').value); } catch (e) {}
+  say('');
+};
+$('logout').onclick = () => {
+  reset();
+  try { sessionStorage.removeItem('author'); } catch (e) {}
+  $('author').value = '';
+  showLogin();
+  render();
+  say('');
+};
+
+document.querySelectorAll('[role="tab"]').forEach(tab => tab.onclick = () => {
+  group = tab.dataset.group;
+  document.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', t === tab));
+  clearSearch();
+  say('');
+  render();
+});
+
+$('searchForm').onsubmit = async e => {
+  e.preventDefault();
+  const seq = ++searchSeq;
+  $('searchBtn').disabled = true;
+  $('results').replaceChildren(el('p', '검색 중…'));
+  say('');
+  try {
+    const data = await api({ action: 'search', group, name: $('query').value });
+    if (seq === searchSeq) showResults(data.results);
+  } catch (err) {
+    if (seq === searchSeq) { $('results').replaceChildren(); fail(err); }
+  } finally {
+    if (seq === searchSeq) $('searchBtn').disabled = false;
+  }
+};
+
+$('save').onclick = async () => {
+  const g = group;
+  if (!$('author').value) { say('작성자를 선택하세요.', true); return; }
+  if (!$('date').value) { say('활동일자를 선택하세요.', true); return; }
+  const requestId = requestIds[g] || (requestIds[g] = Date.now() + '-' + Math.random().toString(36).slice(2));
+  saving = true;
+  render();
+  say('저장 중…');
+  try {
+    const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value, people: selected[g], requestId: requestId + $('date').value });
+    selected[g] = [];
+    delete requestIds[g];
+    say(g + ' 활동일지 ' + data.saved + '명 저장 완료');
+  } catch (err) {
+    fail(err);
+  } finally {
+    saving = false;
+    render();
+  }
+};
+
+const today = new Date();
+$('date').value = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+render();
+try {
+  const saved = sessionStorage.getItem('password');
+  if (saved) login(saved);
+} catch (e) {}
+</script>
+</body>
+</html>
