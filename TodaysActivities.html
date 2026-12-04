@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아웃리치 활동현황</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  /* ───── 색상 토큰 (라이트/다크 각각 선택된 값) ───── */
+  :root {
+    color-scheme: light;
+    --page: #f5f6f8;
+    --surface-1: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #e3e6ea;
+    --grid: #eceef1;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --s-hub: #257de0;        /* 거점 (slot 1 blue)   */
+    --s-patrol: #f47230;     /* 패트롤-발굴 (slot 2) */
+    --s-edu: #00b894;        /* 패트롤-교육 (slot 3) */
+    --s-rest: #6a4ce2;       /* 휴식제공 (slot 7)    */
+    --warn-bg: #fff6e0; --warn-text: #7a5200;
+    --err-bg: #fdecec;  --err-text: #9b1c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #111111; --surface-1: #191919; --surface-2: #232323; --border: #2e2e2e; --grid: #2a2a2a;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --s-hub: #338ced; --s-patrol: #e76624; --s-edu: #00a888; --s-rest: #9887ef;
+      --warn-bg: #3a2e10; --warn-text: #f2c66b; --err-bg: #3a1717; --err-text: #f3a3a3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .sub { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    padding: 8px 14px; border-radius: 8px;
+  }
+  button:hover { background: var(--surface-2); }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .banner { border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; display: none; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-text); display: block; }
+  .banner.err  { background: var(--err-bg);  color: var(--err-text);  display: block; }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .section-title { font-size: 18px; font-weight: 700; margin: 32px 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; white-space: nowrap; }
+  .section-title small { white-space: normal; }
+  .section-title small { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+
+  /* KPI */
+  .kpis { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 12px; }
+  .kpi .label { font-size: 14px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+  .kpi .value { font-size: 34px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; }
+  .kpi .value .unit { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-left: 2px; }
+  .kpi .note { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+  .kpi.hero .value { font-size: 56px; line-height: 1.1; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+
+  /* 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--text-secondary); font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--border); }
+  td { font-variant-numeric: tabular-nums; }
+  tr.subtotal td { background: var(--surface-2); font-weight: 600; }
+  tr.total td { font-weight: 700; border-top: 2px solid var(--border); border-bottom: none; }
+  td .name { display: inline-flex; align-items: center; gap: 8px; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .scroll-hint { display: none; font-size: 12px; color: var(--text-secondary); margin: -4px 0 8px; }
+
+  /* 차트 그리드 */
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .chart-card h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+  .chart-card .desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
+  .chart-box { position: relative; height: 240px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-secondary); margin-bottom: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  details { margin-top: 10px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--text-secondary); }
+  details table { margin-top: 6px; font-size: 13px; }
+  details th, details td { padding: 6px 8px; }
+  .empty { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 14px; }
+
+  /* 서비스 카드 */
+  .svc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .svc-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .svc-head .count { font-size: 28px; font-weight: 700; }
+  .svc-head .count small { font-size: 14px; color: var(--text-secondary); font-weight: 600; margin-left: 2px; }
+  .svc-block { margin-top: 14px; }
+  .svc-block h4 { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+  .hbar { display: grid; grid-template-columns: minmax(70px, 38%) 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .hbar .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar .track { height: 10px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+  .hbar .fill { height: 100%; border-radius: 0 4px 4px 0; }
+  .hbar .v { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2ch; text-align: right; }
+  .metric-row { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--grid); }
+  .metric-row b { font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 32px; font-size: 12px; color: var(--text-secondary); text-align: center; }
+
+  @media (max-width: 980px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi.hero { grid-column: 1 / -1; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 18px 12px 36px; }
+    h1 { font-size: 24px; }
+    header { align-items: flex-start; }
+    .actions { width: 100%; }
+    .actions button { flex: 1; padding: 10px 12px; }
+    .card { padding: 16px; border-radius: 12px; }
+    .kpis { gap: 8px; }
+    .kpi .value { font-size: 28px; }
+    .kpi.hero .value { font-size: 48px; }
+    .section-title { font-size: 17px; margin-top: 26px; }
+    .scroll-hint { display: block; }
+    .chart-box { height: 220px; }
+    th, td { padding: 9px 10px; }
+    /* 이용인원 표: 구분 열 고정 */
+    .table-scroll { padding: 0; }
+    .table-scroll table { margin: 0; }
+    table.sticky-first th:first-child, table.sticky-first td:first-child {
+      position: sticky; left: 0; z-index: 1; background: var(--surface-1);
+      box-shadow: 1px 0 0 var(--border);
+    }
+    table.sticky-first tr.subtotal td:first-child { background: var(--surface-2); }
+    /* 서비스 요약 표: 상세는 아래 카드에 있으므로 건수만 */
+    table.svc-table th:nth-child(n+3), table.svc-table td:nth-child(n+3) { display: none; }
+  }
+  @media print { .actions, details { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="capture">
+  <header>
+    <div>
+      <h1>아웃리치 활동현황</h1>
+      <div class="sub" id="subtitle">불러오는 중…</div>
+    </div>
+    <div class="actions">
+      <button id="btnRefresh" type="button">새로고침</button>
+      <button id="btnImage" type="button">이미지로 저장</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <!-- KPI -->
+  <section class="kpis" id="kpis"></section>
+
+  <!-- 이용인원 표 -->
+  <div class="section-title">이용인원 현황 <small>거점 · 패트롤 각각과 전체 취합</small></div>
+  <div class="scroll-hint">← 표를 좌우로 밀어 전체 항목을 볼 수 있습니다</div>
+  <div class="card table-scroll"><table id="peopleTable" class="sticky-first"></table></div>
+
+  <!-- 이용인원 차트 -->
+  <div class="section-title">이용자 구성 <small>막대 색 = 구분(거점 / 패트롤 발굴 / 패트롤 교육)</small></div>
+  <div class="grid2" id="peopleCharts"></div>
+
+  <!-- 서비스 -->
+  <div class="section-title">서비스 제공 현황 <small>활동일지·휴식제공 기록 기준, 대상자 정보 제외</small></div>
+  <div class="card table-scroll" style="margin-bottom:12px"><table id="serviceTable" class="svc-table"></table></div>
+  <div class="grid3" id="serviceCards"></div>
+
+  <footer>
+    대상자 개인정보(이름·나이·연락처 등)는 이 페이지로 전송되지 않으며, 집계 수치만 표시됩니다. · 5분마다 자동 갱신
+  </footer>
+</div>
+
+<script>
+/* ================================================================
+ *  설정: Apps Script 웹 앱 배포 URL을 아래에 붙여넣으세요.
+ *  (주소창 ?api=URL 로도 지정 가능, ?date=2026-12-04 로 특정일 확인 가능)
+ * ================================================================ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzajj5QMZAonLeX-hgowwji-Sv72794GCiany8xDs20X5JG9cfoLhe6BuiCEtg2GS6jBw/exec';
+const API_KEY = '';               // Code.gs의 CONFIG.API_KEY를 설정했다면 동일하게 입력
+const REFRESH_MS = 5 * 60 * 1000;
+
+const qs = new URLSearchParams(location.search);
+const api = qs.get('api') || API_URL;
+const isDemo = !/^https:\/\/script\.google(usercontent)?\.com\//.test(api);
+
+const ENTITIES = [
+  { key: 'hub',       label: '거점',         color: '--s-hub' },
+  { key: 'patrol',    label: '패트롤(발굴)', color: '--s-patrol' },
+  { key: 'patrolEdu', label: '패트롤(교육)', color: '--s-edu' },
+];
+const SERVICE_COLORS = { hubLog: '--s-hub', patrolLog: '--s-patrol', rest: '--s-rest' };
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const charts = [];
+let lastData = null;
+
+/* ───────────── 데이터 로드 ───────────── */
+function todayKST() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+}
+async function load(nocache) {
+  const btn = document.getElementById('btnRefresh');
+  btn.disabled = true;
+  try {
+    const date = qs.get('date') || todayKST();
+    let data;
+    if (isDemo) {
+      data = demoData(date);
+      showBanner('warn', '샘플 데이터로 표시 중입니다. index.html의 API_URL에 Apps Script 웹 앱 주소를 입력하면 실제 데이터가 표시됩니다.');
+    } else {
+      const url = new URL(api);
+      url.searchParams.set('date', date);
+      if (API_KEY) url.searchParams.set('key', API_KEY);
+      if (nocache) url.searchParams.set('nocache', '1');
+      data = await fetchJSON(url.toString());
+      if (!data.ok) throw new Error(data.error || '알 수 없는 오류');
+      if (data.errors && data.errors.length) showBanner('warn', '일부 데이터를 읽지 못했습니다: ' + data.errors.join(' / '));
+      else showBanner(null);
+    }
+    lastData = data;
+    render(data);
+  } catch (e) {
+    showBanner('err', '데이터를 불러오지 못했습니다. (' + e.message + ') 웹 앱 배포 URL과 "모든 사용자" 액세스 설정을 확인하세요.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function fetchJSON(url) {
+  try {
+    const r = await fetch(url, { redirect: 'follow' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch (e) {
+    return jsonp(url); // CORS 차단 환경 대비
+  }
+}
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = '__cb' + Date.now();
+    const s = document.createElement('script');
+    const t = setTimeout(() => { cleanup(); reject(new Error('시간 초과')); }, 20000);
+    function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = (d) => { cleanup(); resolve(d); };
+    s.onerror = () => { cleanup(); reject(new Error('네트워크 오류')); };
+    s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+    document.body.appendChild(s);
+  });
+}
+function showBanner(type, msg) {
+  const b = document.getElementById('banner');
+  b.className = 'banner' + (type ? ' ' + type : '');
+  b.textContent = msg || '';
+}
+
+/* ───────────── 렌더 ───────────── */
+function render(d) {
+  const P = d.people;
+  const dow = '일월화수목금토'[new Date(d.date + 'T12:00:00+09:00').getUTCDay()];
+  const [y, m, day] = d.date.split('-').map(Number);
+  const gen = d.generatedAt ? new Date(d.generatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' }) : '-';
+  document.getElementById('subtitle').textContent = `${y}년 ${m}월 ${day}일 (${dow}) 당일 기준 · ${gen} 갱신`;
+  document.title = `아웃리치 활동현황 ${d.date}`;
+
+  const svc = Object.fromEntries((d.services || []).map((s) => [s.key, s]));
+  renderKPIs(P, svc);
+  renderPeopleTable(P);
+  renderPeopleCharts(P);
+  renderServices(d.services || []);
+}
+
+function renderKPIs(P, svc) {
+  const rest = svc.rest ? svc.rest.records : 0;
+  document.getElementById('kpis').innerHTML = `
+    <div class="card kpi hero">
+      <div class="label">전체 이용인원</div>
+      <div class="value">${fmt(P.total.count)}<span class="unit">명</span></div>
+      <div class="note">거점 ${fmt(P.hub.count)} + 패트롤 ${fmt(P.patrolTotal.count)}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><i class="dot" style="background:var(--s-hub)"></i>거점</div>
+      <div class="value">${fmt(P.hub.count)}<span class="unit">명</span></div>
+      <div class="note">${share(P.hub.count, P.total.count)}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><i class="dot" style="background:var(--s-patrol)"></i><i class="dot" style="background:var(--s-edu);margin-left:-6px"></i>패트롤 소계</div>
+      <div class="value">${fmt(P.patrolTotal.count)}<span class="unit">명</span></div>
+      <div class="note">발굴 ${fmt(P.patrol.count)} · 교육 ${fmt(P.patrolEdu.count)}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">가출 경험 있음</div>
+      <div class="value">${fmt(P.total.runaway['있음'])}<span class="unit">명</span></div>
+      <div class="note">전체의 ${pct(P.total.runaway['있음'], P.total.count)}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><i class="dot" style="background:var(--s-rest)"></i>휴식제공</div>
+      <div class="value">${fmt(rest)}<span class="unit">건</span></div>
+      <div class="note">휴식제공 시트 기록</div>
+    </div>`;
+}
+const pct = (a, b) => (b ? Math.round((a || 0) / b * 1000) / 10 : 0) + '%';
+const share = (a, b) => '전체의 ' + pct(a, b);
+
+function renderPeopleTable(P) {
+  const rows = [
+    { k: 'hub', cls: '', dot: '--s-hub' },
+    { k: 'patrol', cls: '', dot: '--s-patrol' },
+    { k: 'patrolEdu', cls: '', dot: '--s-edu' },
+    { k: 'patrolTotal', cls: 'subtotal' },
+    { k: 'total', cls: 'total' },
+  ];
+  const ages = ['12세 이하', '13~15세', '16~18세', '19~24세', '25세 이상'];
+  let h = `<thead><tr><th>구분</th><th>이용인원</th><th>남</th><th>여</th><th>성별 기타·미응답</th>`
+    + ages.map((a) => `<th>${a}</th>`).join('')
+    + `<th>가출 경험 있음</th><th>학교 밖</th></tr></thead><tbody>`;
+  rows.forEach((r) => {
+    const p = P[r.k];
+    const g = p.gender || {};
+    const etc = p.count - (g['남'] || 0) - (g['여'] || 0);
+    h += `<tr class="${r.cls}"><td><span class="name">${r.dot ? `<i class="dot" style="background:var(${r.dot})"></i>` : ''}${esc(p.label)}</span></td>
+      <td><b>${fmt(p.count)}</b></td><td>${fmt(g['남'])}</td><td>${fmt(g['여'])}</td><td>${fmt(etc)}</td>`
+      + ages.map((a) => `<td>${fmt(p.ageBand[a])}</td>`).join('')
+      + `<td>${fmt(p.runaway['있음'])}</td><td>${fmt(p.school['학교 밖'])}</td></tr>`;
+  });
+  document.getElementById('peopleTable').innerHTML = h + '</tbody>';
+}
+
+/* ───────────── 차트 ───────────── */
+function destroyCharts() { while (charts.length) charts.pop().destroy(); }
+
+function chartCard(id, title, desc) {
+  return `<div class="card chart-card">
+    <h3>${title}</h3><div class="desc">${desc}</div>
+    <div class="legend">${ENTITIES.map((e) => `<span><i class="dot" style="background:var(${e.color})"></i>${e.label}</span>`).join('')}</div>
+    <div class="chart-box"><canvas id="${id}" role="img" aria-label="${title}"></canvas></div>
+    <details><summary>표로 보기</summary><div id="${id}-table"></div></details>
+  </div>`;
+}
+
+function renderPeopleCharts(P) {
+  destroyCharts();
+  const hours = hourRange(P.total.hourly);
+  const placeKeys = topKeys(P.total.place, 8);
+  const satKeys = orderKeys(P.total.satisfaction, ['매우만족', '만족', '보통', '불만족', '매우불만족', '미응답']);
+  const specs = [
+    { id: 'cGender', title: '성별', desc: '구분별 인원 (명)', field: 'gender', cats: orderKeys(P.total.gender, ['남', '여', '기타', '미응답']) },
+    { id: 'cAge', title: '연령대 (만 나이)', desc: '구분별 인원 (명)', field: 'ageBand', cats: orderKeys(P.total.ageBand, ['12세 이하', '13~15세', '16~18세', '19~24세', '25세 이상', '미응답']) },
+    { id: 'cHour', title: '시간대별 이용', desc: '응답 시각 기준 (명)', field: 'hourly', cats: hours.map((h) => h + '시'), hourIdx: hours },
+    { id: 'cRun', title: '가출 경험 · 학교 재학 여부', desc: '구분별 인원 (명)', field: 'runSchool',
+      cats: ['가출 있음', '가출 없음', '학교 밖', '재학'] },
+    { id: 'cPlace', title: '활동 장소', desc: '장소별 인원 상위 8곳 (명)', field: 'place', cats: placeKeys, horizontal: true },
+    { id: 'cSat', title: '거리활동 만족도', desc: '응답자 수 (명)', field: 'satisfaction', cats: satKeys },
+  ];
+  document.getElementById('peopleCharts').innerHTML = specs.map((s) => chartCard(s.id, s.title, s.desc)).join('');
+  specs.forEach((s) => drawStacked(s, P));
+}
+
+function valueOf(p, spec, cat, i) {
+  if (spec.field === 'hourly') return p.hourly[spec.hourIdx[i]] || 0;
+  if (spec.field === 'runSchool') {
+    return ({ '가출 있음': p.runaway['있음'], '가출 없음': p.runaway['없음'], '학교 밖': p.school['학교 밖'], '재학': p.school['재학'] })[cat] || 0;
+  }
+  return (p[spec.field] || {})[cat] || 0;
+}
+
+function drawStacked(spec, P) {
+  const canvas = document.getElementById(spec.id);
+  const tableEl = document.getElementById(spec.id + '-table');
+  const series = ENTITIES.map((e) => ({ ...e, data: spec.cats.map((c, i) => valueOf(P[e.key], spec, c, i)) }));
+  const totals = spec.cats.map((_, i) => series.reduce((a, s) => a + s.data[i], 0));
+
+  // 표로 보기
+  tableEl.innerHTML = `<table><thead><tr><th>항목</th>${series.map((s) => `<th>${s.label}</th>`).join('')}<th>합계</th></tr></thead><tbody>`
+    + spec.cats.map((c, i) => `<tr><td>${esc(c)}</td>${series.map((s) => `<td>${fmt(s.data[i])}</td>`).join('')}<td><b>${fmt(totals[i])}</b></td></tr>`).join('')
+    + '</tbody></table>';
+
+  if (!spec.cats.length || totals.every((t) => t === 0)) {
+    canvas.parentElement.innerHTML = '<div class="empty">오늘 기록이 없습니다</div>';
+    return;
+  }
+  const surface = css('--surface-1'), text2 = css('--text-secondary'), grid = css('--grid'), text1 = css('--text-primary');
+  const horizontal = !!spec.horizontal;
+  if (horizontal) canvas.parentElement.style.height = Math.max(160, spec.cats.length * 34 + 40) + 'px';
+
+  // 막대 끝 합계 라벨 (선택적 직접 라벨)
+  const totalLabels = {
+    id: 'totalLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      const last = chart.getDatasetMeta(chart.data.datasets.length - 1);
+      ctx.save();
+      ctx.font = '600 12px Pretendard Variable, sans-serif';
+      ctx.fillStyle = text1;
+      totals.forEach((t, i) => {
+        if (!t) return;
+        // 가장 바깥 세그먼트 위치 찾기
+        let el = null;
+        for (let d = chart.data.datasets.length - 1; d >= 0; d--) {
+          const m = chart.getDatasetMeta(d);
+          if (!m.hidden && chart.data.datasets[d].data[i]) { el = m.data[i]; break; }
+        }
+        if (!el) el = last.data[i];
+        if (horizontal) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(t), el.x + 6, el.y); }
+        else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(fmt(t), el.x, el.y - 4); }
+      });
+      ctx.restore();
+    },
+  };
+
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: spec.cats,
+      datasets: series.map((s) => ({
+        label: s.label, data: s.data, stack: 'all',
+        backgroundColor: css(s.color), hoverBackgroundColor: css(s.color),
+        borderColor: surface, borderWidth: horizontal ? { left: 0, right: 2, top: 0, bottom: 0 } : { top: 2, bottom: 0, left: 0, right: 0 },
+        borderRadius: 4, borderSkipped: 'start',
+        maxBarThickness: horizontal ? 22 : 40, categoryPercentage: 0.7, barPercentage: 0.9,
+      })),
+    },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x',
+      responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+      layout: { padding: horizontal ? { right: 32 } : { top: 18 } },
+      interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: surface, titleColor: text1, bodyColor: text1, borderColor: css('--border'), borderWidth: 1,
+          padding: 10, boxPadding: 4, usePointStyle: true,
+          callbacks: {
+            label: (c) => ` ${c.dataset.label}: ${fmt(c.raw)}명`,
+            footer: (items) => '합계: ' + fmt(totals[items[0].dataIndex]) + '명',
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true, grid: { display: horizontal, color: grid, drawTicks: false }, border: { display: !horizontal, color: css('--border') },
+             ticks: { color: text2, precision: 0, font: { size: 12 }, autoSkip: !horizontal, maxRotation: 0 }, beginAtZero: true },
+        y: { stacked: true, grid: { display: !horizontal, color: grid, drawTicks: false }, border: { display: horizontal, color: css('--border') },
+             ticks: { color: text2, precision: 0, font: { size: 12 } }, beginAtZero: true },
+      },
+    },
+    plugins: [totalLabels],
+  });
+  charts.push(chart);
+}
+
+function hourRange(hourly) {
+  const nz = hourly.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+  const from = Math.min(nz.length ? nz[0] : 14, 14);
+  const to = Math.max(nz.length ? nz[nz.length - 1] : 23, 22);
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+function topKeys(obj, n) { return Object.keys(obj || {}).sort((a, b) => obj[b] - obj[a]).slice(0, n); }
+function orderKeys(obj, order) {
+  const keys = Object.keys(obj || {});
+  return [...order.filter((k) => keys.includes(k)), ...keys.filter((k) => !order.includes(k))];
+}
+
+/* ───────────── 서비스 ───────────── */
+function renderServices(services) {
+  // 요약 표
+  let t = `<thead><tr><th>구분</th><th>기록 건수</th><th style="text-align:left">수치 항목 (합계)</th><th style="text-align:left">주요 제공 내용</th></tr></thead><tbody>`;
+  services.forEach((s) => {
+    const metrics = (s.metrics || []).map((m) => `${esc(m.name)} ${fmt(m.value)}`).join(' · ') || '-';
+    const tops = (s.categories || []).flatMap((c) => c.items.slice(0, 2).map((it) => `${esc(it.k)} ${fmt(it.v)}`)).slice(0, 4).join(' · ') || '-';
+    t += `<tr><td><span class="name"><i class="dot" style="background:var(${SERVICE_COLORS[s.key] || '--s-hub'})"></i>${esc(s.label)}</span></td>
+      <td><b>${fmt(s.records)}</b>건</td><td style="text-align:left;white-space:normal">${metrics}</td><td style="text-align:left;white-space:normal">${tops}</td></tr>`;
+  });
+  const sumRec = services.reduce((a, s) => a + (s.records || 0), 0);
+  t += `<tr class="total"><td>전체</td><td><b>${fmt(sumRec)}</b>건</td><td></td><td></td></tr></tbody>`;
+  document.getElementById('serviceTable').innerHTML = t;
+
+  // 카드
+  document.getElementById('serviceCards').innerHTML = services.map((s) => {
+    const color = `var(${SERVICE_COLORS[s.key] || '--s-hub'})`;
+    let body = '';
+    if (!s.records) body = '<div class="empty" style="height:80px">오늘 기록이 없습니다</div>';
+    if ((s.metrics || []).length) {
+      body += `<div class="svc-block"><h4>수치 항목</h4>${s.metrics.map((m) =>
+        `<div class="metric-row"><span>${esc(m.name)}</span><b>${fmt(m.value)}${m.type === 'count' ? '건' : ''}</b></div>`).join('')}</div>`;
+    }
+    (s.categories || []).forEach((c) => {
+      const items = c.items.slice(0, 8);
+      const max = Math.max(1, ...items.map((i) => i.v));
+      body += `<div class="svc-block"><h4>${esc(c.name)}</h4>${items.map((i) =>
+        `<div class="hbar" title="${esc(i.k)}: ${fmt(i.v)}"><span class="k">${esc(i.k)}</span>
+          <span class="track"><span class="fill" style="display:block;width:${(i.v / max) * 100}%;background:${color}"></span></span>
+          <span class="v">${fmt(i.v)}</span></div>`).join('')}</div>`;
+    });
+    return `<div class="card">
+      <div class="svc-head"><h3><i class="dot" style="background:${color}"></i>${esc(s.label)}</h3>
+      <div class="count">${fmt(s.records)}<small>건</small></div></div>${body}</div>`;
+  }).join('');
+}
+
+/* ───────────── 이미지 저장 ───────────── */
+document.getElementById('btnImage').addEventListener('click', async () => {
+  const btn = document.getElementById('btnImage');
+  btn.disabled = true;
+  try {
+    document.querySelectorAll('details').forEach((d) => (d.dataset.open = d.open, d.open = false));
+    const canvas = await html2canvas(document.getElementById('capture'), { backgroundColor: css('--page'), scale: 2, useCORS: true });
+    const a = document.createElement('a');
+    a.download = `아웃리치_활동현황_${(lastData && lastData.date) || todayKST()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  } finally {
+    document.querySelectorAll('details').forEach((d) => (d.open = d.dataset.open === 'true'));
+    btn.disabled = false;
+  }
+});
+document.getElementById('btnRefresh').addEventListener('click', () => load(true));
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => lastData && render(lastData));
+
+/* ───────────── 샘플 데이터 (API_URL 미설정 시) ───────────── */
+function demoData(date) {
+  const mk = (label, count, g, a, r, s, sat, place, hours) => {
+    const hourly = new Array(24).fill(0); Object.entries(hours).forEach(([h, v]) => (hourly[h] = v));
+    return { label, count, gender: g, ageBand: a, runaway: r, school: s, satisfaction: sat, place, hourly };
+  };
+  const hub = mk('거점', 18, { 남: 7, 여: 11 }, { '13~15세': 5, '16~18세': 9, '19~24세': 4 }, { 있음: 6, 없음: 12 }, { 재학: 10, '학교 밖': 8 },
+    { 매우만족: 12, 만족: 5, 보통: 1 }, { '거점센터': 18 }, { 15: 2, 16: 3, 17: 4, 18: 5, 19: 3, 20: 1 });
+  const patrol = mk('패트롤(발굴)', 23, { 남: 12, 여: 10, 미응답: 1 }, { '12세 이하': 1, '13~15세': 6, '16~18세': 11, '19~24세': 5 }, { 있음: 5, 없음: 18 },
+    { 재학: 15, '학교 밖': 8 }, { 매우만족: 16, 만족: 6, 보통: 1 }, { 행복로: 11, 중앙공원: 7, 역광장: 5 }, { 19: 6, 20: 9, 21: 6, 22: 2 });
+  const edu = mk('패트롤(교육)', 9, { 남: 5, 여: 4 }, { '13~15세': 2, '16~18세': 5, '19~24세': 2 }, { 있음: 2, 없음: 7 }, { 재학: 6, '학교 밖': 3 },
+    { 매우만족: 7, 만족: 2 }, { 행복로: 9 }, { 20: 4, 21: 5 });
+  const merge = (list, label) => {
+    const o = mk(label, 0, {}, {}, {}, {}, {}, {}, {});
+    list.forEach((p) => { o.count += p.count; ['gender', 'ageBand', 'runaway', 'school', 'satisfaction', 'place'].forEach((k) =>
+      Object.entries(p[k]).forEach(([kk, v]) => (o[k][kk] = (o[k][kk] || 0) + v))); p.hourly.forEach((v, i) => (o.hourly[i] += v)); });
+    return o;
+  };
+  const patrolTotal = merge([patrol, edu], '패트롤 소계');
+  return {
+    ok: true, date, generatedAt: new Date().toISOString(),
+    people: { hub, patrol, patrolEdu: edu, patrolTotal, total: merge([hub, patrolTotal], '전체') },
+    services: [
+      { key: 'hubLog', label: '거점활동일지', records: 18,
+        metrics: [{ name: '상담', type: 'count', value: 9 }, { name: '식사제공(명)', type: 'sum', value: 14 }],
+        categories: [{ name: '제공 서비스', items: [{ k: '간식', v: 15 }, { k: '위생용품', v: 7 }, { k: '의류', v: 3 }, { k: '의료연계', v: 1 }] }] },
+      { key: 'patrolLog', label: '패트롤 활동일지', records: 3,
+        metrics: [{ name: '참여 인력(명)', type: 'sum', value: 8 }],
+        categories: [{ name: '활동 장소', items: [{ k: '행복로', v: 2 }, { k: '중앙공원', v: 1 }] }, { name: '활동 유형', items: [{ k: '발굴', v: 2 }, { k: '예방교육', v: 1 }] }] },
+      { key: 'rest', label: '휴식제공', records: 6, metrics: [{ name: '이용 시간(시간)', type: 'sum', value: 11 }],
+        categories: [{ name: '휴식 유형', items: [{ k: '쉼터 휴식', v: 4 }, { k: '샤워', v: 2 }] }] },
+    ],
+    errors: [],
+  };
+}
+
+load(false);
+setInterval(() => load(false), REFRESH_MS);
+</script>
+</body>
+</html>
