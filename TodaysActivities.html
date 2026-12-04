@@ -532,7 +532,18 @@ function orderKeys(obj, order) {
 }
 
 /* ───────────── 서비스 ───────────── */
-function svcItems(s) { return (s.metrics || []).filter((m) => m.type === 'count').map((m) => ({ k: m.name, v: m.value || 0 })); }
+/* 서비스별 표기 항목 (고정 목록·순서). 데이터에 없으면 0으로 표기 */
+const LOG_ITEMS = ['개인상담', '심리상담(상담)', '심리상담(의료)', '교육(성교육)', '교육(의료)', '진료 및 치료',
+  '의약품', '의복', '위생', '교통(귀가)', '교통(연계)'];
+const SERVICE_ITEMS = { hubLog: LOG_ITEMS, patrolLog: LOG_ITEMS, rest: ['휴대폰 충전', '보드게임'] };
+const normName = (t) => String(t).replace(/（/g, '(').replace(/）/g, ')').replace(/[\s_\-·.]/g, '');
+function svcItems(s) {
+  const got = {};
+  (s.metrics || []).forEach((m) => { const k = normName(m.name); got[k] = (got[k] || 0) + (Number(m.value) || 0); });
+  const fixed = SERVICE_ITEMS[s.key];
+  if (!fixed) return (s.metrics || []).map((m) => ({ k: m.name, v: Number(m.value) || 0 }));
+  return fixed.map((name) => ({ k: name, v: got[normName(name)] || 0 }));
+}
 function svcTotal(s) { return svcItems(s).reduce((a, i) => a + i.v, 0); }
 function hbarList(items, color) {
   const max = Math.max(1, ...items.map((i) => i.v));
@@ -544,7 +555,7 @@ function renderServices(services) {
   document.getElementById('serviceCards').innerHTML = services.map((s) => {
     const color = `var(${SERVICE_COLORS[s.key] || '--s-hub'})`;
     const items = svcItems(s);
-    const body = items.length ? hbarList(items, color) : '<div class="empty" style="height:60px">서비스 항목 열을 찾지 못했습니다</div>';
+    const body = hbarList(items, color);
     return `<div class="card">
       <div class="svc-head"><h3><i class="dot" style="background:${color}"></i>${esc(s.label)}</h3>
       <div class="count"><span class="cap">합계</span>${fmt(svcTotal(s))}<small>건</small></div></div>
