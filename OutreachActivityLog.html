@@ -61,6 +61,23 @@
   .person .detail { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
 
   #save { width:100%; padding:14px; font-weight:600; }
+  #lastSaved { margin:10px 2px 0; font-size:.88rem; color:var(--sub); }
+  #lastSaved strong { color:var(--main); }
+
+  /* 저장 결과 창 */
+  dialog { border:none; border-radius:14px; padding:20px; width:min(92vw, 460px); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  .done-head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .done-icon { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:1.2rem; font-weight:700; color:#fff; background:var(--main); flex:none; }
+  dialog.error .done-icon { background:var(--err); }
+  .done-head h2 { margin:0; font-size:1.15rem; }
+  .done-meta { font-size:.88rem; color:var(--sub); margin:0 0 12px; }
+  .done-section { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  .done-section h3 { font-size:.92rem; margin:0 0 6px; }
+  .done-section ul { margin:0; padding-left:18px; }
+  .done-section li { margin:4px 0; font-size:.92rem; }
+  .done-section li small { display:block; color:var(--sub); }
+  #doneOk { width:100%; margin-top:16px; padding:12px; font-weight:600; }
   #status { min-height:1.4em; color:var(--main); font-weight:600; }
   #status.error { color:var(--err); }
   [hidden] { display:none !important; }
@@ -108,8 +125,15 @@
     </div>
 
     <button type="button" id="save"></button>
+    <p id="lastSaved" hidden></p>
   </div>
 </main>
+
+<dialog id="doneDialog" aria-labelledby="doneTitle">
+  <div class="done-head"><span class="done-icon" id="doneIcon"></span><h2 id="doneTitle"></h2></div>
+  <div id="doneBody"></div>
+  <button type="button" id="doneOk">확인</button>
+</dialog>
 
 <script>
 // ▼ Apps Script 배포 후 받은 웹 앱 URL(…/exec)을 붙여 넣으세요.
@@ -417,6 +441,68 @@ function renderPeople() {
   });
 }
 
+/* ───────── 저장 결과 창 ───────── */
+
+function supplyText(p) {
+  return Object.keys(p.supplies).map(name => {
+    const it = p.supplies[name];
+    return name + ' ' + it.qty + (String(it.note || '').trim() ? ' (' + it.note.trim() + ')' : '');
+  });
+}
+
+function showDialog(ok, title, fill) {
+  const d = $('doneDialog');
+  d.className = ok ? '' : 'error';
+  $('doneIcon').textContent = ok ? '✓' : '!';
+  $('doneTitle').textContent = title;
+  $('doneBody').replaceChildren();
+  fill($('doneBody'));
+  if (typeof d.showModal === 'function') { if (!d.open) d.showModal(); }
+  else d.setAttribute('open', '');
+  $('doneOk').focus();
+}
+
+/** 저장한 내용을 창으로 보여 줌 */
+function showSaved(info) {
+  showDialog(true, '저장 완료', body => {
+    body.append(el('p', info.group + ' · 활동일자 ' + info.date + ' · 작성자 ' + info.author + ' · ' + info.time + ' 저장', 'done-meta'));
+    if (info.people.length) {
+      const sec = el('div', '', 'done-section');
+      sec.append(el('h3', '대상자 ' + info.people.length + '명'));
+      const ul = el('ul');
+      info.people.forEach(p => {
+        const li = el('li');
+        const items = p.services.concat(supplyText(p));
+        li.append(el('strong', p.name), el('small', items.length ? items.join(', ') : '서비스 선택 없음'));
+        ul.append(li);
+      });
+      sec.append(ul);
+      body.append(sec);
+    }
+    const restNames = Object.keys(info.rest);
+    if (restNames.length) {
+      const sec = el('div', '', 'done-section');
+      sec.append(el('h3', '휴식제공'));
+      const ul = el('ul');
+      restNames.forEach(k => ul.append(el('li', k + ' ' + info.rest[k])));
+      sec.append(ul);
+      body.append(sec);
+    }
+  });
+}
+
+function showSaveError(message) {
+  showDialog(false, '저장되지 않았습니다', body => {
+    body.append(el('p', message, 'done-meta'),
+      el('p', '입력한 내용은 그대로 남아 있습니다. 확인 후 다시 저장을 눌러 주세요. 같은 내용이 두 번 저장되지는 않습니다.'));
+  });
+}
+
+$('doneOk').onclick = () => {
+  const d = $('doneDialog');
+  if (typeof d.close === 'function') d.close(); else d.removeAttribute('open');
+};
+
 /* ───────── 이벤트 ───────── */
 
 $('login').onsubmit = e => { e.preventDefault(); login($('password').value); };
@@ -428,6 +514,7 @@ $('logout').onclick = () => {
   reset();
   try { sessionStorage.removeItem('author'); } catch (e) {}
   $('author').value = '';
+  $('lastSaved').hidden = true;
   showLogin();
   render();
   say('');
@@ -500,8 +587,12 @@ $('save').onclick = async () => {
   try {
     const people = selected[g].map(p => ({ source: p.source, answeredAt: p.answeredAt, name: p.name,
       gender: p.gender, age: p.age, runaway: p.runaway, school: p.school, services: p.services, supplies: p.supplies }));
+    const snapshot = { group: g, date: $('date').value, author: $('author').value,
+      people: people.map(p => ({ ...p, services: p.services.slice(), supplies: JSON.parse(JSON.stringify(p.supplies)) })),
+      rest: { ...restData } };
     const data = await api({ action: 'save', user: $('author').value, group: g, date: $('date').value,
       people, rest: restData, requestId: requestId + $('date').value });
+    snapshot.time = new Date().toTimeString().slice(0, 5);
     selected[g] = [];
     rest[g] = newRest();
     delete requestIds[g];
@@ -510,9 +601,14 @@ $('save').onclick = async () => {
     if (saved.people) parts.push('대상자 ' + saved.people + '명');
     if (saved.rest) parts.push('휴식제공(' + REST_ITEMS.filter(k => saved.rest[k] > 0)
       .map(k => k + ' ' + saved.rest[k]).join(', ') + ')');
-    say(g + ' ' + (parts.join(', ') || '활동일지') + ' 저장 완료');
+    const message = g + ' ' + (parts.join(', ') || '활동일지') + ' 저장 완료';
+    say(message);
+    $('lastSaved').replaceChildren(el('strong', '✓ 마지막 저장 ' + snapshot.time), document.createTextNode(' · ' + message));
+    $('lastSaved').hidden = false;
+    showSaved(snapshot);
   } catch (err) {
     fail(err);
+    showSaveError($('status').textContent);
   } finally {
     saving = false;
     render();
