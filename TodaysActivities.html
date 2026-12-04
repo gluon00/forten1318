@@ -42,6 +42,7 @@ window.__prefetch = (() => {
     color-scheme: light;
     /* surface */
     --surface-low: #fbfbfb;            /* grey-50  — 페이지 */
+    --surface-low-glass: rgba(251,251,251,.88);
     --surface: #ffffff;                /* white-100 — 카드 */
     --surface-high: #ffffff;
     --fill-grey-heavy: #f7f7f8;        /* grey-100 — 소계 행 */
@@ -90,6 +91,7 @@ window.__prefetch = (() => {
     :root:where(:not([data-theme="light"])) {
       color-scheme: dark;
       --surface-low: #1a1a1c;          /* grey-950 */
+      --surface-low-glass: rgba(26,26,28,.88);
       --surface: #1d1d20;              /* grey-900 */
       --surface-high: #242426;         /* grey-850 */
       --fill-grey-heavy: #29292d;      /* grey-800 */
@@ -128,7 +130,11 @@ window.__prefetch = (() => {
   .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 48px; }
 
   /* ───── 헤더 ───── */
-  header { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between;
+    position: sticky; top: 0; z-index: 20; margin: -16px -24px 20px; padding: 16px 24px 14px;
+    background: var(--surface-low-glass); -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
+    transition: box-shadow var(--motion); }
+  header.stuck { box-shadow: 0 1px 0 var(--border-neutral), 0 4px 12px var(--shdw-base); }
   h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.4px; color: var(--text-neutral); }
   .sub { color: var(--text-neutral-light); font-size: 14px; margin-top: 4px; }
   .sub .past { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 20px; font-weight: 700;
@@ -187,6 +193,36 @@ window.__prefetch = (() => {
   .kpi.hero .value { font-size: 48px; line-height: 56px; letter-spacing: -0.8px; }
   .dot { width: 8px; height: 8px; border-radius: 3px; display: inline-block; flex: none; }
 
+  /* 구성 다이어그램 (전체 → 거점 | 패트롤 → 발굴 | 교육) */
+  .comp { margin-top: 16px; }
+  .comp-bar { display: flex; gap: 2px; height: 10px; }
+  .comp-bar .seg { flex-basis: 0; min-width: 3px; border-radius: 3px; transition: flex-grow 300ms cubic-bezier(0.3, 0, 0, 1); }
+  .comp-bar .seg.patrol-total { background: var(--fill-neutral); }
+  .comp-bar .seg.ghost { visibility: hidden; }
+  .comp-bar.sub { margin-top: 3px; height: 6px; }
+  .comp-empty .comp-bar { background: var(--fill-neutral-light); border-radius: 3px; }
+  .comp-labels { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--text-neutral-light); }
+  .comp-labels .lab { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .comp-labels .lab b { font-weight: 700; color: var(--text-neutral); }
+  .comp-labels .lab em { font-style: normal; color: var(--text-neutral-lighter); }
+
+  /* 이용인원 카드형 (모바일) */
+  .people-cards { display: none; gap: 8px; }
+  .pcard { background: var(--surface); border: 1px solid var(--border-neutral); border-radius: 16px; padding: 14px 16px; }
+  .pcard.subtotal { background: var(--fill-grey-heavy); }
+  .pcard.total { border-color: var(--state-default); }
+  .pcard-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .pcard-head .name { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  .pcard-count { font-size: 22px; line-height: 28px; letter-spacing: -0.4px; }
+  .pcard-count small { font-size: 13px; color: var(--text-neutral-lighter); margin-left: 2px; letter-spacing: 0; }
+  .pcard-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 10px; }
+  .pcard-grid div { display: flex; flex-direction: column; min-width: 0; }
+  .pcard-grid span { font-size: 11px; color: var(--text-neutral-lighter); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard-grid b { font-size: 15px; font-weight: 700; }
+  .pcard-ages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; font-size: 12px; color: var(--text-neutral-light); }
+  .pcard-ages span { padding: 2px 8px; border-radius: 6px; background: var(--fill-neutral-light); }
+  .pcard-ages b { font-weight: 700; color: var(--text-neutral); margin-left: 2px; }
+
   /* 표 */
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border-neutral); white-space: nowrap; }
@@ -207,7 +243,10 @@ window.__prefetch = (() => {
   .chart-card .desc { font-size: 13px; color: var(--text-neutral-lighter); margin: 2px 0 12px; }
   .chart-box { position: relative; height: 240px; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-neutral-light); margin-bottom: 12px; }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--fill-neutral-light); }
+  .legend button { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 400; color: var(--text-neutral-light); gap: 6px; }
+  .legend button[aria-pressed="false"] { color: var(--text-neutral-lighter); text-decoration: line-through; background: transparent;
+    box-shadow: inset 0 0 0 1px var(--border-neutral); }
+  .legend button[aria-pressed="false"] .dot { opacity: var(--opacity-disabled); }
   details { margin-top: 12px; font-size: 13px; }
   details summary { cursor: pointer; color: var(--text-neutral-light); list-style: none; display: inline-flex; align-items: center; gap: 4px;
     height: 28px; padding: 0 8px 0 4px; margin-left: -4px; border-radius: 6px; transition: background-color var(--motion); }
@@ -237,16 +276,32 @@ window.__prefetch = (() => {
   .is-loading #kpis, .is-loading .card { opacity: var(--opacity-disabled); transition: opacity var(--motion); }
   [data-capturing] .actions { display: none; }
   [data-capturing] .card { box-shadow: none; } /* 이미지 저장 시 그림자 왜곡 방지 */
+  [data-capturing] header { position: static; box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-  @media (max-width: 980px) {
+  /* ───── 반응형 ─────
+     ≥1101  데스크톱: KPI 5열 · 차트 2열 · 서비스 3열
+     761~1100 태블릿 가로: 전체 카드 한 줄(수치+다이어그램 가로 배치) + KPI 4열 · 서비스 2열
+     641~760  태블릿 세로: KPI 2열 · 차트 1열 · 서비스 1열
+     ≤640   모바일: 헤더 고정 해제 · 이용인원 표 → 카드형 */
+  @media (max-width: 1100px) {
+    .kpis { grid-template-columns: repeat(4, 1fr); }
+    .kpi.hero { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, auto) 1fr; column-gap: 32px; align-items: start; }
+    .kpi.hero .comp { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin-top: 0; }
+    .grid3 { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
     .kpis { grid-template-columns: repeat(2, 1fr); }
-    .kpi.hero { grid-column: 1 / -1; }
     .grid2, .grid3 { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
     .wrap { padding: 20px 12px 36px; }
     h1 { font-size: 22px; line-height: 30px; }
-    header { align-items: flex-start; }
+    header { align-items: flex-start; position: static; margin: 0 0 16px; padding: 0; background: none;
+      -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none !important; }
+    .kpi.hero { display: block; }
+    .kpi.hero .comp { margin-top: 14px; }
+    .people-table, .scroll-hint { display: none !important; }
+    .people-cards { display: grid; }
     .actions { width: 100%; }
     .actions > button { flex: 1; height: 40px; }
     .datebar { flex: 1 1 100%; }
@@ -268,12 +323,14 @@ window.__prefetch = (() => {
     }
     table.sticky-first tr.subtotal td:first-child { background: var(--fill-grey-heavy); }
   }
-  @media print { .actions, details { display: none; } body { background: #fff; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  @media print { .actions, details { display: none; } body { background: #fff; } header { position: static; } }
 </style>
 </head>
 <body>
 <div class="wrap" id="capture">
-  <header>
+  <div id="stickySentinel" aria-hidden="true" style="height:1px;margin-bottom:-1px"></div>
+  <header id="topbar">
     <div>
       <h1>아웃리치 활동현황</h1>
       <div class="sub" id="subtitle">불러오는 중…</div>
@@ -298,7 +355,8 @@ window.__prefetch = (() => {
   <!-- 이용인원 표 -->
   <div class="section-title">이용인원 현황 <small>거점 · 패트롤 각각과 전체 취합</small></div>
   <div class="scroll-hint">← 표를 좌우로 밀어 전체 항목을 볼 수 있습니다</div>
-  <div class="card table-scroll"><table id="peopleTable" class="sticky-first"></table></div>
+  <div class="card table-scroll people-table"><table id="peopleTable" class="sticky-first"></table></div>
+  <div class="people-cards" id="peopleCards"></div>
 
   <!-- 이용인원 차트 -->
   <div class="section-title">이용자 구성 <small>막대 색 = 구분(거점 / 패트롤 발굴 / 패트롤 교육)</small></div>
@@ -499,6 +557,7 @@ function renderKPIs(P, svc) {
       <div class="label">전체 이용인원</div>
       <div class="value">${fmt(P.total.count)}<span class="unit">명</span></div>
       <div class="note">거점 ${fmt(P.hub.count)} + 패트롤 ${fmt(P.patrolTotal.count)}</div>
+      ${compDiagram(P)}
     </div>
     <div class="card kpi">
       <div class="label"><i class="dot" style="background:var(--s-hub)"></i>거점</div>
@@ -520,6 +579,18 @@ function renderKPIs(P, svc) {
       <div class="value">${fmt(rest)}<span class="unit">건</span></div>
       <div class="note">${restNote}</div>
     </div>`;
+}
+/* 구성 다이어그램: 1단 전체 = 거점 | 패트롤, 2단 패트롤 = 발굴 | 교육 (폭 = 인원 비율) */
+function compDiagram(P) {
+  const T = P.total.count, hub = P.hub.count, pt = P.patrolTotal.count, pd = P.patrol.count, pe = P.patrolEdu.count;
+  if (!T) return '<div class="comp comp-empty" aria-hidden="true"><div class="comp-bar"></div></div>';
+  const seg = (n, color, cls = '') => n ? `<span class="seg ${cls}" style="flex-grow:${n};${color ? `background:var(${color})` : ''}"></span>` : '';
+  const lab = (n, name, color) => n ? `<span class="lab" style="flex-grow:${n}"><i class="dot" style="background:var(${color})"></i><b>${name}</b> ${fmt(n)}<em>${pct(n, T)}</em></span>` : '';
+  return `<div class="comp" role="img" aria-label="구성: 거점 ${hub}명, 패트롤 ${pt}명(발굴 ${pd}명, 교육 ${pe}명)">
+    <div class="comp-bar">${seg(hub, '--s-hub')}${seg(pt, '', 'patrol-total')}</div>
+    <div class="comp-bar sub">${hub ? `<span class="seg ghost" style="flex-grow:${hub}"></span>` : ''}${seg(pd, '--s-patrol')}${seg(pe, '--s-edu')}</div>
+    <div class="comp-labels">${lab(hub, '거점', '--s-hub')}${lab(pd, '발굴', '--s-patrol')}${lab(pe, '교육', '--s-edu')}</div>
+  </div>`;
 }
 const pct = (a, b) => (b ? Math.round((a || 0) / b * 1000) / 10 : 0) + '%';
 const share = (a, b) => '전체의 ' + pct(a, b);
@@ -546,10 +617,36 @@ function renderPeopleTable(P) {
       + `<td>${fmt(p.runaway['있음'])}</td><td>${fmt(p.school['학교 밖'])}</td></tr>`;
   });
   document.getElementById('peopleTable').innerHTML = h + '</tbody>';
+
+  // 모바일(≤640px)용 카드형 — 같은 수치를 구분별 카드로
+  document.getElementById('peopleCards').innerHTML = rows.map((r) => {
+    const p = P[r.k]; const g = p.gender || {};
+    const etc = p.count - (g['남'] || 0) - (g['여'] || 0);
+    const cell = (k, v) => `<div><span>${k}</span><b>${fmt(v)}</b></div>`;
+    return `<div class="pcard ${r.cls}">
+      <div class="pcard-head"><span class="name">${r.dot ? `<i class="dot" style="background:var(${r.dot})"></i>` : ''}${esc(p.label)}</span>
+        <span class="pcard-count">${fmt(p.count)}<small>명</small></span></div>
+      <div class="pcard-grid">${cell('남', g['남'])}${cell('여', g['여'])}${cell('기타·미응답', etc)}${cell('가출 경험', p.runaway['있음'])}${cell('학교 밖', p.school['학교 밖'])}</div>
+      <div class="pcard-ages">${ages.map((a) => `<span>${a} <b>${fmt(p.ageBand[a])}</b></span>`).join('')}</div>
+    </div>`;
+  }).join('');
 }
 
 /* ───────────── 차트 ───────────── */
 function destroyCharts() { while (charts.length) charts.pop().destroy(); }
+const hiddenSeries = new Set(); // 범례에서 끈 구분 (모든 차트에 공통 적용)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.legend button[data-series]');
+  if (!b) return;
+  const key = b.dataset.series;
+  if (hiddenSeries.has(key)) hiddenSeries.delete(key); else hiddenSeries.add(key);
+  document.querySelectorAll(`.legend button[data-series="${key}"]`).forEach((x) => x.setAttribute('aria-pressed', String(!hiddenSeries.has(key))));
+  charts.forEach((c) => {
+    c.data.datasets.forEach((ds, i) => { if (ds.seriesKey === key) c.setDatasetVisibility(i, !hiddenSeries.has(key)); });
+    c.update();
+  });
+});
+const visibleTotal = (chart, i) => chart.data.datasets.reduce((a, ds, d) => a + (chart.isDatasetVisible(d) ? (ds.data[i] || 0) : 0), 0);
 if (window.Chart && Chart.defaults) {
   Chart.defaults.font.family = "Inter, 'Noto Sans KR', -apple-system, 'Apple SD Gothic Neo', sans-serif";
   Chart.defaults.font.size = 12;
@@ -558,7 +655,7 @@ if (window.Chart && Chart.defaults) {
 function chartCard(id, title, desc) {
   return `<div class="card chart-card">
     <h3>${title}</h3><div class="desc">${desc}</div>
-    <div class="legend">${ENTITIES.map((e) => `<span><i class="dot" style="background:var(${e.color})"></i>${e.label}</span>`).join('')}</div>
+    <div class="legend">${ENTITIES.map((e) => `<button type="button" data-series="${e.key}" aria-pressed="${!hiddenSeries.has(e.key)}" title="눌러서 ${e.label} 보이기/숨기기"><i class="dot" style="background:var(${e.color})"></i>${e.label}</button>`).join('')}</div>
     <div class="chart-box"><canvas id="${id}" role="img" aria-label="${title}"></canvas></div>
     <details><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.3 18.7a1 1 0 0 1 0-1.4l5.29-5.3-5.3-5.3a1 1 0 0 1 1.42-1.4l6 6a1 1 0 0 1 0 1.4l-6 6a1 1 0 0 1-1.42 0z"/></svg>표로 보기</summary><div id="${id}-table"></div></details>
   </div>`;
@@ -614,13 +711,14 @@ function drawStacked(spec, P) {
       ctx.save();
       ctx.font = "700 12px Inter, 'Noto Sans KR', sans-serif";
       ctx.fillStyle = text1;
-      totals.forEach((t, i) => {
+      totals.forEach((_, i) => {
+        const t = visibleTotal(chart, i);
         if (!t) return;
         // 가장 바깥 세그먼트 위치 찾기
         let el = null;
         for (let d = chart.data.datasets.length - 1; d >= 0; d--) {
           const m = chart.getDatasetMeta(d);
-          if (!m.hidden && chart.data.datasets[d].data[i]) { el = m.data[i]; break; }
+          if (chart.isDatasetVisible(d) && chart.data.datasets[d].data[i]) { el = m.data[i]; break; }
         }
         if (!el) el = last.data[i];
         if (horizontal) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(t), el.x + 6, el.y); }
@@ -635,7 +733,7 @@ function drawStacked(spec, P) {
     data: {
       labels: spec.cats,
       datasets: series.map((s) => ({
-        label: s.label, data: s.data, stack: 'all',
+        label: s.label, data: s.data, stack: 'all', seriesKey: s.key, hidden: hiddenSeries.has(s.key),
         backgroundColor: css(s.color), hoverBackgroundColor: css(s.color),
         borderColor: surface, borderWidth: horizontal ? { left: 0, right: 2, top: 0, bottom: 0 } : { top: 2, bottom: 0, left: 0, right: 0 },
         borderRadius: 4, borderSkipped: 'start',
@@ -644,7 +742,8 @@ function drawStacked(spec, P) {
     },
     options: {
       indexAxis: horizontal ? 'y' : 'x',
-      responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+      responsive: true, maintainAspectRatio: false,
+      animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 300, easing: 'easeOutQuart' },
       layout: { padding: horizontal ? { right: 32 } : { top: 18 } },
       interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
       plugins: {
@@ -656,7 +755,7 @@ function drawStacked(spec, P) {
           padding: 10, boxPadding: 4, usePointStyle: true,
           callbacks: {
             label: (c) => ` ${c.dataset.label}: ${fmt(c.raw)}명`,
-            footer: (items) => '합계: ' + fmt(totals[items[0].dataIndex]) + '명',
+            footer: (items) => '합계: ' + fmt(visibleTotal(items[0].chart, items[0].dataIndex)) + '명',
           },
         },
       },
@@ -743,6 +842,11 @@ function loadScript(src) {
   });
 }
 document.getElementById('btnRefresh').addEventListener('click', () => load(true));
+// 스크롤 시 상단 헤더 고정 + 구분선 표시
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => document.getElementById('topbar').classList.toggle('stuck', !e.isIntersecting))
+    .observe(document.getElementById('stickySentinel'));
+}
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => lastData && render(lastData));
 
 /* ───────────── 샘플 데이터 (API_URL 미설정 시) ───────────── */
