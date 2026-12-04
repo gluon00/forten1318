@@ -58,7 +58,7 @@
     </div>
 
     <div class="card">
-      <label>활동일자<input id="date" type="date" required></label>
+      <label>날짜 (이 날짜의 설문 응답만 검색, 활동일자로 저장)<input id="date" type="date" required></label>
     </div>
 
     <form id="searchForm" class="card">
@@ -84,13 +84,14 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzxhefJ6W3UG2w8Wu6Bsg4f
 
 const $ = id => document.getElementById(id);
 const FIELDS = [['name','이름'], ['gender','성별'], ['age','나이(만 나이)'],
-  ['runaway','가출 경험이 있나요?'], ['school','학교를 다니고 있나요?'], ['memo','특이사항(선택)']];
+  ['runaway','가출 경험이 있나요?'], ['school','학교를 다니고 있나요?']];
 const selected = { '거점': [], '패트롤': [] };   // 거점/패트롤 입력 목록을 따로 보관
 let group = '거점';
 let password = '';
 let requestIds = {};
 let searchSeq = 0;
 let saving = false;
+let currentDate = '';   // 대상자 목록을 만든 기준 날짜
 
 function say(message, isError) {
   $('status').textContent = message || '';
@@ -167,7 +168,7 @@ function el(tag, text, className) {
 
 function showResults(list) {
   $('results').replaceChildren();
-  if (!list.length) { $('results').append(el('p', '검색 결과가 없습니다.')); return; }
+  if (!list.length) { $('results').append(el('p', '선택한 날짜에 해당하는 검색 결과가 없습니다.')); return; }
   list.forEach(p => {
     const b = el('button', '', 'result');
     b.type = 'button';
@@ -176,7 +177,7 @@ function showResults(list) {
     b.onclick = () => {
       const key = x => [x.source, x.answeredAt, x.name].join('|');
       if (selected[group].some(x => key(x) === key(p))) { say('이미 선택한 대상자입니다.', true); return; }
-      selected[group].push({ ...p, memo: '' });
+      selected[group].push({ ...p });
       delete requestIds[group];
       clearSearch();
       say('');
@@ -188,10 +189,12 @@ function showResults(list) {
 
 function render() {
   const list = selected[group];
-  $('searchTitle').textContent = group + ' 대상자 검색' + (group === '패트롤' ? ' (패트롤 + 패트롤(교육))' : '');
+  $('searchTitle').textContent = group + ' 대상자 검색' + (group === '패트롤' ? ' (패트롤 + 패트롤(교육))' : '') +
+    ($('date').value ? ' · ' + $('date').value : '');
   $('listTitle').textContent = group + ' 대상자 정보 입력 (' + list.length + '명)';
   $('save').textContent = group + ' 활동일지 저장';
   $('save').disabled = saving || !list.length;
+  $('date').disabled = saving;
   $('people').replaceChildren();
   if (!list.length) $('people').append(el('p', '이름을 검색해 대상자를 선택하세요.'));
 
@@ -205,8 +208,8 @@ function render() {
     head.append(el('span', p.source + (p.answeredAt ? ' · 설문 ' + p.answeredAt : '')), remove);
     const grid = el('div', '', 'grid');
     FIELDS.forEach(([key, title]) => {
-      const label = el('label', title, ['runaway','school','memo'].includes(key) ? 'full' : '');
-      const input = el(key === 'memo' ? 'textarea' : 'input');
+      const label = el('label', title, ['runaway','school'].includes(key) ? 'full' : '');
+      const input = el('input');
       input.value = p[key] || '';
       input.maxLength = 1000;
       input.disabled = saving;
@@ -233,6 +236,22 @@ $('logout').onclick = () => {
   say('');
 };
 
+// 날짜를 바꾸면 그 날짜 기준으로 다시 검색해야 하므로 선택 목록을 비웁니다.
+$('date').onchange = () => {
+  const value = $('date').value;
+  if (value === currentDate) return;
+  const count = selected['거점'].length + selected['패트롤'].length;
+  if (count && !confirm('날짜를 바꾸면 선택한 대상자 ' + count + '명이 목록에서 빠집니다. 계속할까요?')) {
+    $('date').value = currentDate;
+    return;
+  }
+  currentDate = value;
+  reset();
+  clearSearch();
+  say('');
+  render();
+};
+
 document.querySelectorAll('[role="tab"]').forEach(tab => tab.onclick = () => {
   group = tab.dataset.group;
   document.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', t === tab));
@@ -243,12 +262,13 @@ document.querySelectorAll('[role="tab"]').forEach(tab => tab.onclick = () => {
 
 $('searchForm').onsubmit = async e => {
   e.preventDefault();
+  if (!$('date').value) { say('날짜를 선택하세요.', true); return; }
   const seq = ++searchSeq;
   $('searchBtn').disabled = true;
   $('results').replaceChildren(el('p', '검색 중…'));
   say('');
   try {
-    const data = await api({ action: 'search', group, name: $('query').value });
+    const data = await api({ action: 'search', group, name: $('query').value, date: $('date').value });
     if (seq === searchSeq) showResults(data.results);
   } catch (err) {
     if (seq === searchSeq) { $('results').replaceChildren(); fail(err); }
@@ -279,7 +299,7 @@ $('save').onclick = async () => {
 };
 
 const today = new Date();
-$('date').value = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('date').value = currentDate = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 render();
 try {
   const saved = sessionStorage.getItem('password');
